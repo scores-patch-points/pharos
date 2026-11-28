@@ -14,7 +14,9 @@ test('FALSE IF two writers can conflict or overwrite: each writes only its own f
   const other = tmp(); lay([claim('khora/parser-alternatives', { what: 'mine too' })], { writer: 'agent.b', dir: other }); fs.copyFileSync(path.join(other, 'agent.b.jsonl'), path.join(dir, 'agent.b.jsonl'));   // b wrote without having seen a: as two branches would
   v = view({ dir }); assert.equal(v.claims.length, 2); assert.ok(v.claims.every((c) => c.contested)); assert.deepEqual(v.writers.filter((w) => w.startsWith('agent.')), ['agent.a', 'agent.b']);
 });
-test('FALSE IF a claim never fades or the kinds sit in deciding cells: the weight falls with age by the power law; every kind is Existence or Structure; blockers and findings all stand', () => {
+test('FALSE IF a claim never lapses or the kinds sit in deciding cells: `since` counts the writer own later marks (no clock); the reuse weight still falls with age; every kind is Existence or Structure; blockers and findings all stand', async () => {
+  const d0 = tmp(); lay([claim('a/one')], { writer: 'agent.a', dir: d0 }); assert.equal(view({ dir: d0 }).claims[0].since, 0); await new Promise((r) => setTimeout(r, 5)); lay([claim('a/two'), claim('a/three')], { writer: 'agent.a', dir: d0 });
+  const c = view({ dir: d0 }).claims.find((x) => x.head === 'a/one'); assert.equal(c.since, 2, 'two later marks by the same writer, and a/one was not laid again');
   const now = Date.parse('2026-11-28T12:00:00Z'); assert.equal(weightOf('2026-11-28T12:00:00Z', now), 1); assert.ok(weightOf('2026-11-28T11:00:00Z', now) < 0.001); assert.ok(weightOf('2026-11-28T11:59:00Z', now) > weightOf('2026-11-28T11:00:00Z', now));
   for (const k of Object.values(KINDS)) assert.ok(!['DEF', 'EVA', 'REC'].includes(k.cell.split('·')[0]), k.cell);
   const dir = tmp(); lay([{ kind: 'agent-blocker', head: 'janus/hyperlexicon-ledger', reader: 'the owner', unblocks: 'the ledger on this machine' }, { kind: 'agent-finding', head: 'khora/ocr-reread/run2', reader: 'anyone about to re-measure', split: 'fresh', stamp: '2026-11-28T15:17:03Z', where: 'khora eval/ocr-reread/RESULTS-2.md', what: 'gate passed' }], { writer: 'agent.a', dir });
