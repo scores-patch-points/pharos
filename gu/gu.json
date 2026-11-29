@@ -78,7 +78,7 @@
     "native/chat/compare-read.mjs": "de6849db4d33587a84b3f39d9946237cc1e1fc3fc3743f2a0e51518c9dbc4a8e",
     "native/chat/condense.mjs": "989b398f851b0690c1db28d2a338d13cfa9f0a8847b2d7ca496f9cd1bf738135",
     "native/chat/doors.mjs": "51bdc0c248f35f96b2ba09bc91a0326fa2b88f3e8e30e70b020c9139c1f58036",
-    "native/chat/engine.mjs": "174ebb7b43c8d3090901bbb407121863eea9925ac4567c5a6afc428df0fe4898",
+    "native/chat/engine.mjs": "6c6614412eb9a5b740fd7238e0f338c0f74c27d1cee20a29269d7caf55ff89b2",
     "native/chat/hunt-check.mjs": "c20ec0dda4c2f4d42d962c5a563ddf4cd48f77a6b0dae7e7e58fcde2d9bcfea4",
     "native/chat/ideation.mjs": "22bedba3384e1a01934f261e331055f9f544092bd166fceff93f200e2c4bb3b0",
     "native/chat/ingest.mjs": "3c513b2e3c1717af14aa97b50a8751ab56ad656e09905e1f27f346092a186056",
@@ -166,7 +166,7 @@
     "native/the-fold/read-quality.mjs": "3952dda989cb2e2c9b8bec7086d727266ce1beec4a60aaa587d624fd59dba63b",
     "native/the-fold/surprise-gate.mjs": "ee30b35a920210bbe4f2c9d1b65f8c7d25536e34fee46a4e2d51d60590053916"
    },
-   "commit": "dd6747213a203f1631a2eecb0bea708e50ee137b"
+   "commit": "df271aeea276e5d1221356243c65320f4d239e5c"
   },
   "penelope": {
    "repo": "scores-patch-points/penelope",
