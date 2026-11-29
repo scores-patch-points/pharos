@@ -14,6 +14,11 @@
 ## Merged after the run
 `main` moved to `97fa8df` (`latestOf`) after the run. It was merged into this branch with one conflict (both added a block at the same place; both kept). **The numbers above belong to the frozen code**, not the merged file, which passes the suite (123 of 123) and was not re-measured.
 
+## A false absence found after the run, and fixed
+The pull request's check (Linux) failed the rewrite test that passes on macOS: **a log file rewritten in place** (same inode, longer) made `askAbsent` answer "absent" for an entry the file holds. The reader had seen the change and fell back to the full read, but pharos' parse cache reads only the tail of a file that grew, so the full read used the old copy. V1-1's "never says absent falsely" **held in the run, whose worlds never rewrite a file, and did not hold for this case.** Fix: whenever the reader itself has seen an entry at the address, or a change below an offset, it drops that file's cached parse before the full read. The test now rewrites in place and failed on the old code on macOS too; the four mutants are still caught. The fix was not re-measured.
+
+**Not fixed here:** `heads()` and other cached readers still answer from the old copy after an in-place rewrite. The log is append-only by contract.
+
 ## Reported, no decision (V1-4)
 - **Cost grows with the void's age**, because a re-ask reads everything written since the void. Median share by age (jsonl / phb): under a tenth of the log 11% / 8%; to a quarter 36% / 32%; to a half 71% / 67%; older 97% / 97%.
 - **Real-log copy** (296 files, 135 MB): a re-ask took a median **40 ms** against **10.6 s** for one full view. The **first** ask took **42 s** and writing the void **21 s**: the first ask reads the whole log backward before falling back to the full view. On those figures a void pays for itself only after about five re-asks of the same absent address. A void was **18.8 KB** (one offset per file). Timings were taken while other work ran on the machine.

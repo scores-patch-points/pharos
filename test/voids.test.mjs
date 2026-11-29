@@ -88,7 +88,10 @@ for (const format of ['jsonl', 'phb']) {
     const planted = { v: 1, cell: Q.cell, kind: 'note', addr: Q.addr, body: { planted: true }, of: [], basis: {}, seen: [], by: 'b', at: first.at };
     planted.id = P.entryId(planted); lines.splice(1, 0, JSON.stringify(planted));
     const rewritten = path.join(scratch, 'b.jsonl'); fs.writeFileSync(rewritten, lines.join('\n') + '\n');
-    fs.rmSync(file); if (format === 'phb') P.convertFile(rewritten, file); else fs.copyFileSync(rewritten, file);
+    // written INTO the same file, so it keeps its inode (as Linux also does when a file is removed and made again): a reader that trusts a cached parse sees nothing
+    let bytes = fs.readFileSync(rewritten);
+    if (format === 'phb') { const made = path.join(scratch, 'made'); fs.mkdirSync(made); P.convertFile(rewritten, path.join(made, 'b.phb')); bytes = fs.readFileSync(path.join(made, 'b.phb')); }
+    const before = fs.statSync(file).ino; fs.writeFileSync(file, bytes); assert.equal(fs.statSync(file).ino, before);
     assert.equal(agrees(h).absent, false);
   });
 
