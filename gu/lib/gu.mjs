@@ -1,7 +1,9 @@
 // gu/lib/gu.mjs: gǔ (鼓, the drum that carries a signal across a distance). The least pharos needs to ENCOUNTER a document, REASON over
 // what it read and GENERATE an answer, holding none of the readers' code.
 //
-//   encounter  khora    chat/ingest.mjs ingestDocument: every paragraph read into the thread's fold
+//   THE PIPELINE (English, default): penelope organs/converse.mjs: READ (khora readDocument) -> HEAR (statements become premises) -> DEF (the asker's declared relation) -> SYN (the derivation floor
+//              closes the premises) -> EVA (stated / follows / denied / none) -> REC -> SAY (the answer WRITTEN from a meaning record). One door, so gu reaches it through reach.mjs like the rest.
+//   encounter  khora    chat/ingest.mjs ingestDocument: every paragraph read into the thread's fold (the fallback and other languages)
 //   reason     khora    thread.turn (English) or thread-lang (any language with a UD parser): the question read by the language's own parser, answered from the fold's frames (janus's code is not loaded:
 //                       measured, `gu pin`'s trace lists 0 janus modules; janus is a home of PRIORS only)
 //   generate   penelope organs/derive-say.mjs deriveSay: a sentence the record never wrote, under a relation a giver declared composable
@@ -78,12 +80,13 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
   const { ingestDocument, askFramed } = await R.importFrom(k, 'native/chat/ingest.mjs');
   const { readerFor } = await R.importFrom(k, 'native/reading.js');
   const { makeLangThread } = await R.importFrom(k, 'native/chat/thread-lang.mjs');
+  const { openConversation } = await R.importFrom(pe, 'organs/converse.mjs');   // penelope's whole spine in one door: read (khora), relate (the derivation floor), DEF, EVA, REC, SAY
   const thread = await makeThread({ hl: 'http://127.0.0.1:1', know: null, codeRouter: null });   // no hyperlexicon service, no code router: the typed gaps stay typed
 
   const h = P.open(log, { dir, writer });
   for (const [kind, cell] of Object.entries(KINDS)) if (!P.hasKind(h, kind)) P.weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: `kind:${kind}`, body: { name: kind, cell } });
   const basis = Object.fromEntries(Object.entries(st.pins).map(([r, p]) => [r, p.head]));
-  let docAddr = null, docLang = null, docRead = null;
+  let docAddr = null, docLang = null, docRead = null, docText = null, conv = null, convDefs = [], foldReady = false;
   const weave = (kind, body) => P.weave(h, { cell: KINDS[kind], kind, addr: docAddr ?? 'doc:none', body, basis });
 
   return {
@@ -101,9 +104,15 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
       if (g.gap) return { language, gap: { type: g.gap.gap, why: `${g.gap.detail ?? ''}${g.gap.candidate ? ` (candidate: ${JSON.stringify(g.gap.candidate)})` : ''}`.trim() } };
       docAddr = `doc:${hash(text).slice(0, 16)}`; docLang = language;
       if (language === 'eng') {
-        const r = await ingestDocument(thread, text, { lang: 'eng' });
-        weave('gu-encounter', { language, sha256: hash(text), paragraphs: r.paragraphs, read: r.read, sentences: r.sentences, facts: r.facts, setAside: r.setAside?.length ?? 0, gap: r.gap ?? null });
-        return { language, ...r };
+        // THE PIPELINE: every paragraph is a turn of penelope's conversation: khora reads it, the derivation floor relates it, and what it states becomes a premise on the ledger.
+        conv = await openConversation({ minCharacters: 1 }); docText = text; foldReady = false;
+        const paragraphs = text.split('\n').reduce((o, l) => { if (l.trim() === '') o.push([]); else (o.length ? o[o.length - 1] : (o[0] = [])).push(l.trim()); return o; }, []).filter((x) => x.length).map((x) => x.join(' '));
+        const refused = [], gaps = new Set();
+        const first = convDefs.splice(0); let n = 0;
+        for (const para of paragraphs) { const r = await conv.turn(para, { acts: n++ === 0 ? first : [] }); for (const x of r.refused ?? []) refused.push(x.type); for (const g of r.gaps ?? []) gaps.add(g.gap); }
+        const premises = conv.state.premises.size;
+        weave('gu-encounter', { language, sha256: hash(text), via: 'pipeline', paragraphs: paragraphs.length, premises, refused: [...new Set(refused)], gaps: [...gaps] });
+        return { language, via: 'pipeline', paragraphs: paragraphs.length, premises, refused: [...new Set(refused)], gaps: [...gaps] };
       }
       // a language with a UD parser has its own fold and answers (khora native/chat/thread-lang.mjs). The gate above refuses a language with none, so this gap is the same fact seen twice.
       const lt = await makeLangThread({ lang: language });
@@ -112,16 +121,33 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
       weave('gu-encounter', { language, sha256: hash(text), sentences: r.sentences, facts: r.facts, answering: true });
       return { language, read: true, sentences: r.sentences, facts: r.facts, answering: true };
     },
-    /** ask(question) -> the reply { type, text, evidence, gap? }. A question is answered in the language of the document, from its own fold; any mismatch or gap is typed. */
-    async ask(question) {
+    /** define({ relation, shape, giver }): the asker declares a relation composable (adjacency or transitive), with a giver; the pipeline composes over it from the next turn on. */
+    define(def) { convDefs = [...convDefs, { act: 'define', ...def }]; return convDefs.length; },
+    /**
+     * ask(question, { via, fallback }) -> the reply { type, text, via, ... }.
+     *   English, via 'pipeline' (default): penelope's conversation. The verdict is stated, follows, denied, both or none (open world: none is never "no"); the sentence is WRITTEN from a meaning record.
+     *   when the pipeline has nothing to say and `fallback` (default true): khora's fold answers instead, and the reply says via: 'fold'. Never silent about which one answered.
+     *   another language: its own fold (khora thread-lang), via: 'fold'. A question in another language than the document is a typed gap.
+     */
+    async ask(question, { via = 'pipeline', fallback = true } = {}) {
       const dl = docLang ?? 'eng';
       const g = await readerFor(question, { thread: dl });
       let r;
       if (g.gap || g.language !== dl) r = { type: 'unread', handled: false, gap: g.gap?.gap ?? 'language_mismatch', language: g.language ?? null, text: `The question is ${g.language ? `in ${g.language}` : 'in a language I could not place'}; the document is ${dl}. I answer a question in the document's language only, so I have not answered.` };
-      else if (dl === 'eng') r = await askFramed(thread, question);
-      else if (docRead?.thread) r = await docRead.thread.ask(question);
+      else if (dl === 'eng') {
+        if (via === 'pipeline' && conv) {
+          const t = await conv.turn(question, { acts: convDefs.splice(0) });   // a definition applies once, on the next turn
+          const said = (t.said ?? []).filter((x) => !x.void && x.text?.length);
+          if (said.length) r = { type: 'answer', handled: true, via: 'pipeline', text: said.map((x) => x.text.join(' ')).join(' '), verdict: said.map((x) => x.kind), evidence: said.map((x) => x.addr), refused: (t.refused ?? []).map((x) => x.type) };
+          else r = { type: 'unread', handled: false, via: 'pipeline', gap: 'pipeline_none', text: 'Nothing said in the document supports an answer (the world is open: that is not "no").', refused: (t.refused ?? []).map((x) => x.type) };
+        }
+        if (via === 'fold' || (r?.gap === 'pipeline_none' && fallback)) {
+          if (!foldReady && docText) { await ingestDocument(thread, docText, { lang: 'eng' }); foldReady = true; }   // khora's fold is built only when something asks for it
+          const f = await askFramed(thread, question); r = { ...f, via: 'fold', ...(via === 'pipeline' ? { note: 'the pipeline found nothing; khora\'s fold answered' } : {}) };
+        }
+      } else if (docRead?.thread) r = { ...(await docRead.thread.ask(question)), via: 'fold' };
       else r = { type: 'unread', handled: false, gap: 'no_document', language: dl, text: 'No document in that language has been read, so I have not answered.' };
-      weave('gu-turn', { q: hash(question), type: r.type ?? null, gap: r.gap ?? null, evidence: (r.evidence ?? []).length, framed: r.framed ?? false, answer: hash(r.text ?? '') });
+      weave('gu-turn', { q: hash(question), via: r.via ?? null, type: r.type ?? null, gap: r.gap ?? null, verdict: r.verdict ?? null, evidence: (r.evidence ?? []).length, framed: r.framed ?? false, answer: hash(r.text ?? '') });
       return r;
     },
     /** derive({ sentences, relation, giver }) -> penelope's DeriveSay@1; no giver, no licence, nothing said */

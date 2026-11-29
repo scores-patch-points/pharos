@@ -2,7 +2,7 @@
 // gu: chat with a document through khora (encounter), janus (reason) and penelope (generate), all reached in place, none copied.
 //   gu where                     the pins, the checkouts, the priors home (JSON); exit 1 when something is absent or drifted
 //   gu pin                       rewrite gu.json from the checkouts as they are now (a deliberate act)
-//   gu chat <file> [-q "..."]... read the file in whatever language khora places it; answer each -q (English only); with none, and a terminal, ask on stdin
+//   gu chat <file> [-q "..."]... [--define relation:shape:giver] [--fold] [--no-fallback]   read the file in the language khora places it; English goes through penelope's pipeline (read, relate, judge, write), with khora's fold as a labelled fallback; --fold asks the fold only; --no-fallback never falls back; with none, and a terminal, ask on stdin
 //   gu derive <file> --relation <lemma> [--giver <who>]   one sentence per line; say what follows (needs a giver's licence)
 // --log <dir> moves the pharos log (default: $PHAROS, else ~/.pharos/gu). --allow-drift runs against changed entry files.
 import fs from 'node:fs';
@@ -24,11 +24,12 @@ try {
   else if (cmd === 'pin') out(pin());
   else if (cmd === 'chat' && argv[1]) {
     const gu = await open(); const text = fs.readFileSync(argv[1], 'utf8');
+    for (const d of flags('--define')) { const [relation, shape, ...g] = d.split(':'); gu.define({ relation, shape, giver: g.join(':') }); }   // --define relation:shape:giver (shape: adjacency | transitive)
     const r = await gu.encounter(text);
-    console.error(`${r.language ?? 'language undecided'}: ${r.gap ? `gap ${JSON.stringify(r.gap)}` : r.paragraphs ? `read ${r.read}/${r.paragraphs} paragraphs, ${r.sentences} sentences, ${r.facts} facts` : `read ${r.sentences} sentences, ${r.facts} facts, answering in its own fold`}`);
+    console.error(`${r.language ?? 'language undecided'}: ${r.gap ? `gap ${JSON.stringify(r.gap)}` : r.via === 'pipeline' ? `pipeline: read ${r.paragraphs} paragraph(s), ${r.premises} premise(s) on the ledger${r.refused?.length ? `, set aside: ${r.refused.join(', ')}` : ''}` : r.paragraphs ? `read ${r.read}/${r.paragraphs} paragraphs, ${r.sentences} sentences, ${r.facts} facts` : `read ${r.sentences} sentences, ${r.facts} facts, answering in its own fold`}`);
     const qs = flags('-q');
-    if (qs.length) for (const q of qs) { const a = await gu.ask(q); console.log(`Q: ${q}\nA: ${a.text ?? `(${a.type}: no answer)`}`); }
-    else if (process.stdin.isTTY) { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); for (;;) { const q = await rl.question('? '); if (!q.trim()) break; const a = await gu.ask(q); console.log(a.text ?? `(${a.type}: no answer)`); } rl.close(); }
+    if (qs.length) for (const q of qs) { const a = await gu.ask(q, { via: has('--fold') ? 'fold' : 'pipeline', fallback: !has('--no-fallback') }); console.log(`Q: ${q}\nA: ${a.text ?? `(${a.type}: no answer)`}${a.via ? `   [${a.via}${a.verdict ? `: ${a.verdict.join(', ')}` : ''}]` : ''}`); }
+    else if (process.stdin.isTTY) { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); for (;;) { const q = await rl.question('? '); if (!q.trim()) break; const a = await gu.ask(q, { via: has('--fold') ? 'fold' : 'pipeline' }); console.log(`${a.text ?? `(${a.type}: no answer)`}${a.via ? `   [${a.via}]` : ''}`); } rl.close(); }
     else console.error('no -q and no terminal: nothing asked');
     process.exit(0);
   } else if (cmd === 'derive' && argv[1] && flag('--relation')) {
