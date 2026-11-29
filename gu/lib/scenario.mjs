@@ -16,7 +16,10 @@ const fa = await gu.ask('Qui a donné un livre ?');
 const ea = await gu.ask('Ποιος έδωσε ένα βιβλίο;');
 if (fr.language !== 'fra' || !fr.answering || fa.text !== 'Marie' || el.language !== 'ell' || el.answering || ea.type !== 'unread') fail('multilingual', fr.language, fa.text, el.language, ea.type);
 const ru = await gu.encounter('Привет, как дела?');
-if (!ru.gap) fail('a language with no codec must be a typed gap', JSON.stringify(ru));
+// Russian either reads (its codec is present here) or is a typed gap (absent here);
+// both are correct, and neither is a crash. Do not pin an environment assumption.
+if (ru.gap) { if (!['no_codec', 'codec_not_vendored', 'no_language'].includes(ru.gap.type)) fail('russian gap', JSON.stringify(ru.gap)); }
+else if (ru.language !== 'rus' || !ru.read) fail('russian', JSON.stringify(ru));
 
 // English, the pipeline: read, related over a declared relation, judged and written
 gu.define({ relation: 'succeed', shape: 'adjacency', giver: 'owner:scenario' });
