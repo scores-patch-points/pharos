@@ -1,0 +1,38 @@
+{
+ "schema": "Stages@1",
+ "source": "the cube as one turn: 27 actions, one per cell of index rank order, grouped by domain into three stages of nine. Checked by lib/stages.mjs against cells.json (data, never code). The stage names are the domains; the verbs are the older names for the same three stages (Perceive/Relate/Generate), kept as synonyms, not second facts.",
+ "stages": [
+  { "domain": "Existence", "verb": "Perceive", "range": [0, 8] },
+  { "domain": "Structure", "verb": "Relate", "range": [9, 17] },
+  { "domain": "Interpretation", "verb": "Generate", "range": [18, 26] }
+ ],
+ "actions": [
+  { "cell": "NUL·Ground", "name": "hold", "do": "keep the original text exactly as given; every later layer points back to it." },
+  { "cell": "NUL·Figure", "name": "script", "do": "mark the characters and the writing system they belong to." },
+  { "cell": "NUL·Pattern", "name": "language", "do": "recognize the language and dialect, or say can't-tell rather than guess." },
+  { "cell": "SIG·Ground", "name": "sentences", "do": "mark the sentence boundaries: the units that get read." },
+  { "cell": "SIG·Figure", "name": "words", "do": "mark the word or logograph boundaries by the language's own rules." },
+  { "cell": "SIG·Pattern", "name": "spellings", "do": "relate each surface form to the form the grammar knows; typos and dialect forms beside their originals." },
+  { "cell": "INS·Ground", "name": "signs", "do": "instantiate the read: the parse marks (UD rows and arcs) as signs with stable identity." },
+  { "cell": "INS·Figure", "name": "meaning", "do": "instantiate each sentence's meaning: who did what to whom, where and when, and whether it happened, did not, or might." },
+  { "cell": "INS·Pattern", "name": "record", "do": "compose the reading; test that every word is accounted for, mark what is uncertain, tie each part to its characters." },
+  { "cell": "SEG·Ground", "name": "context", "do": "resplit the field: what already bears on this turn (the record, earlier answers, what the reader saw)." },
+  { "cell": "SEG·Figure", "name": "boundaries", "do": "resplit the text into clauses and reference candidates; draw the boundaries." },
+  { "cell": "SEG·Pattern", "name": "intent", "do": "resplit the intent: what is wanted, for whom, in what form, what counts as good; if nothing unfolds, ask the one question and stop." },
+  { "cell": "CON·Ground", "name": "references", "do": "bond the references: connect it, the cat and names to what they point to." },
+  { "cell": "CON·Figure", "name": "roles", "do": "bond the grammatical roles: karaka edges, identity and pronoun binding (links, so Structure, not Existence)." },
+  { "cell": "CON·Pattern", "name": "route", "do": "bond the turn to the actions that follow; sort it to its kind." },
+  { "cell": "SYN·Ground", "name": "evidence", "do": "synthesize the evidence: recall the record, fetch what is missing, compare across sources by meaning (keep agreements and disagreements)." },
+  { "cell": "SYN·Figure", "name": "reason", "do": "synthesize the conclusion from the bonded evidence, one step at a time." },
+  { "cell": "SYN·Pattern", "name": "record", "do": "synthesize the reasoning record: check for circularity and disputed premises, record the chain, note what is unsettled." },
+  { "cell": "DEF·Ground", "name": "frame", "do": "define the response's frame: the form and length set by the intent." },
+  { "cell": "DEF·Figure", "name": "claims", "do": "define the answer as meaning: a set of claims from the recorded conclusion, no wording yet." },
+  { "cell": "DEF·Pattern", "name": "verify", "do": "define against the paradigm: verify each claim against what was perceived or reasoned." },
+  { "cell": "EVA·Ground", "name": "prune", "do": "evaluate the claims: remove what is unsupported or repeated; keep open disagreement visible." },
+  { "cell": "EVA·Figure", "name": "order", "do": "arrange the claims in the order this reader needs them." },
+  { "cell": "EVA·Pattern", "name": "sources", "do": "attach the source to each claim, tested against the record." },
+  { "cell": "REC·Ground", "name": "render", "do": "render each claim as a sentence in the reader's language, using that language's grammar." },
+  { "cell": "REC·Figure", "name": "join", "do": "join the sentences with the connectives the claim relations choose: a cause becomes because, a conflict though, a sequence then." },
+  { "cell": "REC·Pattern", "name": "deliver", "do": "record and deliver: read the answer back through Existence, record the answer, its sources, its reasoning and what was removed; a disagreement updates the trails (the frame restructured)." }
+ ]
+}

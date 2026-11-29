@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { audit, baseOf, NEXUS_POLICY, PROTOCOL_KINDS } from '../lib/writers.mjs';
 import { CELLS } from '../lib/cells.mjs';
 const E = (by, cell, kind = 'k', id = `${by}-${cell}-${kind}`) => ({ by, cell, kind, id });
-test('observing is not defining: khora and janus may write Existence and Structure, never Interpretation; penelope may write all three', () => {
+test('the owner rule: khora writes Existence, janus Structure, penelope Interpretation, never another domain', () => {
   for (const c of CELLS) for (const who of ['khora', 'janus', 'penelope']) {
     const r = audit([E(who, c.id)]); const expect = NEXUS_POLICY[who].includes(c.domain);
     assert.equal(r.ok, expect, `${who} at ${c.id} (${c.domain})`); assert.equal(r.violations.length, expect ? 0 : 1);

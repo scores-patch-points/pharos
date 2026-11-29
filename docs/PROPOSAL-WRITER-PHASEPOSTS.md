@@ -1,5 +1,6 @@
-# PROPOSAL (draft, not adopted): who may write which phasepost
-Written 2026-11-19 from a session in penelope, on the owner's rulings of the same day. Nothing here is a pharos rule yet; `lib/writers.mjs` carries it as data and an audit.
+# PROPOSAL (superseded by the owner rule, 2026-11-29): who may write which phasepost
+Superseded. The owner ruled the cube's three domains are three owners — khora Existence, janus Structure, penelope Interpretation (docs/CUBE-LEDGER.md, enforced by tools/domain-ledger.mjs; each repo declares its own domain). The "observing is not defining" split below (khora/janus write Existence *and* Structure) is retired. This page is kept for the per-cell inventory of what writes where today, which is still useful.
+Written 2026-11-19 from a session in penelope, on the owner's rulings of the same day. Nothing here is a pharos rule; `lib/writers.mjs` carries it as data and an audit.
 
 ## The rule
 Observing is not defining. "There is a period here" is an observation (Existence or Structure). "This is a sentence" is a DEFINITION, and defining, judging and revising (the Interpretation domain: DEF, EVA, REC) is Penelope's act. Khora reads and janus researches: they write Existence (NUL SIG INS) and Structure (SEG CON SYN) and leave EVIDENCE. Penelope convicts. The protocol's own kinds (`frame`, `kind`, `holon`, `retract`) are exempt: declaring the vocabulary of what you write is pharos law, not an interpretation of a text.
