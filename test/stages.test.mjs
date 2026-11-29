@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { check, ACTIONS, STAGES, actionOf, stageOfCell } from '../lib/stages.mjs';
-import { CELLS } from '../lib/cells.mjs';
+import { check, ACTIONS, STAGES, GRAINS, actionOf, stageOfCell, grainOfCell } from '../lib/stages.mjs';
+import { CELLS, CHAIN } from '../lib/cells.mjs';
 
 test('the mapping is exactly the 27 cells, once each, in rank order', () => {
   assert.deepEqual(check().problems, []);
@@ -33,11 +33,33 @@ test('the grammatical roles are bonded in Structure (CON), not instantiated in E
   assert.equal(actionOf('SYN·Figure').cell, 'SYN·Figure');
 });
 
+test('grain-major: three passes of nine, same 27 cells, each pass in chain order (the per-grain reset)', () => {
+  assert.deepEqual(GRAINS.map((g) => g.grain), ['Ground', 'Figure', 'Pattern']);
+  const all = GRAINS.flatMap((g) => g.cells);
+  assert.equal(all.length, 27);
+  assert.deepEqual([...new Set(all)].sort(), CELLS.map((c) => c.id).sort(), 'grain passes cover exactly the 27 cells');
+  for (const g of GRAINS) {
+    assert.deepEqual(g.cells.map((cid) => CELLS.find((c) => c.id === cid).op), CHAIN, `${g.grain}: NUL→REC at that grain`);
+    assert.deepEqual(g.cells.map((cid) => CELLS.find((c) => c.id === cid).grain), new Array(9).fill(g.grain));
+  }
+  assert.equal(grainOfCell('SYN·Figure').grain, 'Figure');
+  assert.equal(grainOfCell('CON·Ground').grain, 'Ground');
+});
+
 test('CONTROL: a mapping that names a cell twice is caught', () => {
   const mangled = { stages: [{ domain: 'Existence', verb: 'Perceive', range: [0, 8] }, { domain: 'Structure', verb: 'Relate', range: [9, 17] }, { domain: 'Interpretation', verb: 'Generate', range: [18, 26] }],
+    grains: GRAINS.map((g) => ({ grain: g.grain, cells: [...g.cells] })),
     actions: ACTIONS.map((a, i) => ({ ...a })) };
   mangled.actions[1].cell = mangled.actions[0].cell;
   const r = check(mangled);
   assert.equal(r.ok, false);
   assert.ok(r.problems.some((p) => p.includes('twice')) && r.problems.some((p) => p.includes('no stage action')), r.problems.join('\n'));
+});
+
+test('CONTROL: a grain pass out of chain order is caught', () => {
+  const mangled = { stages: STAGES.map((s) => ({ ...s })), grains: GRAINS.map((g) => ({ grain: g.grain, cells: [...g.cells] })), actions: ACTIONS.map((a) => ({ ...a })) };
+  mangled.grains[0].cells.reverse();
+  const r = check(mangled);
+  assert.equal(r.ok, false);
+  assert.ok(r.problems.some((p) => p.includes('chain order')), r.problems.join('\n'));
 });

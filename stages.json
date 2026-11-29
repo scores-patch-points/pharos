@@ -1,10 +1,15 @@
 {
  "schema": "Stages@1",
- "source": "the cube as one turn: 27 actions, one per cell of index rank order, grouped by domain into three stages of nine. Checked by lib/stages.mjs against cells.json (data, never code). The stage names are the domains; the verbs are the older names for the same three stages (Perceive/Relate/Generate), kept as synonyms, not second facts.",
+ "source": "the cube as one turn: 27 actions, one per cell. TWO views of the same 27, both checked by lib/stages.mjs against cells.json (data, never code). Operator-major (stages): grouped by domain into three stages of nine, in rank order. Grain-major (grains): grouped by grain into three passes of nine, in chain order — the per-grain reset (each grain runs NUL→REC). The stage names are the domains; the verbs are the older names for the same three stages (Perceive/Relate/Generate), kept as synonyms, not second facts.",
  "stages": [
   { "domain": "Existence", "verb": "Perceive", "range": [0, 8] },
   { "domain": "Structure", "verb": "Relate", "range": [9, 17] },
   { "domain": "Interpretation", "verb": "Generate", "range": [18, 26] }
+ ],
+ "grains": [
+  { "grain": "Ground", "cells": ["NUL·Ground", "SIG·Ground", "INS·Ground", "SEG·Ground", "CON·Ground", "SYN·Ground", "DEF·Ground", "EVA·Ground", "REC·Ground"] },
+  { "grain": "Figure", "cells": ["NUL·Figure", "SIG·Figure", "INS·Figure", "SEG·Figure", "CON·Figure", "SYN·Figure", "DEF·Figure", "EVA·Figure", "REC·Figure"] },
+  { "grain": "Pattern", "cells": ["NUL·Pattern", "SIG·Pattern", "INS·Pattern", "SEG·Pattern", "CON·Pattern", "SYN·Pattern", "DEF·Pattern", "EVA·Pattern", "REC·Pattern"] }
  ],
  "actions": [
   { "cell": "NUL·Ground", "name": "hold", "do": "keep the original text exactly as given; every later layer points back to it." },
