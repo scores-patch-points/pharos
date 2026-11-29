@@ -177,25 +177,27 @@
     "native/the-fold/reading-pack.mjs": "3589944e95ac5f3942d2bd48db6996f625f614c95b08b49f82f91220e2989ec1",
     "native/the-fold/surprise-gate.mjs": "ee30b35a920210bbe4f2c9d1b65f8c7d25536e34fee46a4e2d51d60590053916"
    },
-   "commit": "45741b9b32168be36242011527e0d7c46c964f5c"
+   "commit": "dd0a9901e6669a0af189c063f2adf5d4f34fa9c1"
   },
   "penelope": {
    "repo": "scores-patch-points/penelope",
    "files": {
-    "organs/converse.mjs": "778cf82edeae63fc21d02a28027b6d9a4d7b43e6cb517357673953a7a9148969",
+    "organs/converse.mjs": "15934f7a7972313fac50fef5c695e9883ad7f3cc33571ee83aa0bd8fc471fbff",
     "organs/derive-say.mjs": "5f49049a6b978eb1309f85e1da89607d101bf64fee96b2f6d4bd2b86709fa7f7",
     "organs/kernel-reach.mjs": "7541b9689e2644d1dab60264778ac7f4eee55095e02f07c4186576d8c58b6d91",
+    "organs/reason-route.mjs": "5fd02a542d81817cb1279047c515d7ccbc8ee1ca30fb1d838ef4099ad6ecead6",
+    "organs/reason-weave.mjs": "2c824f9e902c2315860d210169da2ffbe877e09cbd9d17f5fe25f1c1a641d202",
     "organs/say-eot.mjs": "4f479c997cfb1fe9e3b8773dd53d5e9adba26856bc4478220b18febebcc64085",
     "organs/weave-mark.mjs": "63752c2b5f41851bf219b98aaa6763a16f96a4864a43ec5ce163214573fa389b"
    },
-   "commit": "c1ebcca796a7d75c07bb87581c478bec0076dd59"
+   "commit": "0edc154682713418a5d9bf1f3f198599f3ebc3cc"
   },
   "Zenodotus": {
    "repo": "scores-patch-points/Zenodotus",
    "files": {
     "derived-priors/act-priors/act-prior-en.json": "67b97d1e10ba75a1c5ce34c05350181ae07033f74b7fd02f810b2d180115240c"
    },
-   "commit": "f4fc99f5abb8bf42c29bd12813de568feac77fbe"
+   "commit": "24e9cc657c49c19468301d0ebbcfd70ea3cc2ebe"
   }
  },
  "priors": {
@@ -278,6 +280,7 @@
    "punctuation-eng.json": "8a8a6e4a576b481f7f2fa491b2937ca94e820fdb8669118597da321dee053f9c",
    "punctuation-fra.json": "12de4c030a3f9509201d17be1b455673541f9cc2f9f556640bdc9c93c8175a48",
    "reading-rules.json": "8f3219b00552f3a4382ac7ca9b9b818974f729996da438ab276d16e36622e0d3",
+   "reasoning-cues-eng.json": "459385109741682fbf94ee31740426b4f1c03cfef7e9b73d4768a048850256c6",
    "refusal-eng.json": "a5bfa1f2f42009ec832395e657229a08fdf7f3030f40c9f3731edf40651e7b28",
    "refusal-fra.json": "0add60e9f0d6e242c662d4208e904e3c1508a2e7feecf3db5d0d31ed4f29df5d",
    "role-config-eng.json": "c5a77ca1c2618457f195f123ffe232c4999526e743497186694ec1305b85160e",
