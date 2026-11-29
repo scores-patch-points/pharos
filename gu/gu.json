@@ -95,7 +95,7 @@
     "native/chat/record.mjs": "f23f98faf2f55c6668f1de3b936cf7d7fd4eac37eda43a5036517a5ad461ec03",
     "native/chat/thread-lang.mjs": "bdfc8587ec2ae436fd6914fb51504f3235f9dc05ecc62ffdb09016d4e6460f45",
     "native/chat/thread.mjs": "8505af2f28a3f64391e779a4a68fa686a433dc8e248e86b4a507c2cc4ab6fa42",
-    "native/demo/record.mjs": "ad40c2c73bec6bfc85b6b23c72d2fea4502c3e92a5c424f44aa56c2f6df3ace0",
+    "native/demo/record.mjs": "1a8e48de9ee90ec399a12cb73c5704e6d64172668b0a207494feb1bc5097cef7",
     "native/interpretation/declarations.js": "b6f755b4256b10769e6effc940e5e6dbb8c1d876e86664fdd7c6373962eac8a9",
     "native/kernel/activation.js": "db42f97a3a7b07f34d16bc92ee277a407fd57d77cad53d9a61d2f9f04d5a2e45",
     "native/kernel/atom-support.js": "b5c61c2c60c82b90b61e4d3ec146aa1b2a6e2891ee63e0c625e11641cce5d9d6",
@@ -173,7 +173,7 @@
     "native/the-fold/language-names.data.js": "a2acaaf1f6c5652c4246584800d3cebca0bb7d144a7da6fcf6b1516c9e77dbd2",
     "native/the-fold/language-names.js": "cff0de2097bc1279ccd16f506957ae2c963afe86273aa148b845b2fe81ff8522",
     "native/the-fold/pharos-fold.mjs": "06f37bd9b7bd8fc6c6356d49994821fad6dc097e7a1bb3c8ee630fca546852d8",
-    "native/the-fold/pharos-gate.mjs": "8ba05c5a119684caa4cdef0827797687347423bcf399f632f85b786743c02488",
+    "native/the-fold/pharos-gate.mjs": "4efbd7aa22bf3ed055a24b92e152093a3a77120a027e5f6198653d5d3995a44a",
     "native/the-fold/pharos-reading.mjs": "545abdc54e73531029df7c4ec9a13edb42132dc444ccabbf80f0e3a242e3d6ed",
     "native/the-fold/prior-source.mjs": "5c7f83c5dbc568f8c615d2674de415bfc6cbb68d1ecef8fbe782f693a8db6993",
     "native/the-fold/priors-home.js": "96faa853b4611824a5753cb16c866e1c95143d9e82ba767078366ef89dc61ad7",
@@ -184,12 +184,12 @@
     "native/the-fold/reading-pack.mjs": "3589944e95ac5f3942d2bd48db6996f625f614c95b08b49f82f91220e2989ec1",
     "native/the-fold/surprise-gate.mjs": "ee30b35a920210bbe4f2c9d1b65f8c7d25536e34fee46a4e2d51d60590053916"
    },
-   "commit": "8382ddedb19b888e4331d61515b7971543e4d9d1"
+   "commit": "232be541a965b3a0e6bd1dbb607c520c4ee3dbf5"
   },
   "penelope": {
    "repo": "scores-patch-points/penelope",
    "files": {
-    "organs/converse.mjs": "15934f7a7972313fac50fef5c695e9883ad7f3cc33571ee83aa0bd8fc471fbff",
+    "organs/converse.mjs": "5b0418a5407fa8109efc23a023dd38d37b0a761706b10c0b4e6106d573cdd560",
     "organs/derive-say.mjs": "5f49049a6b978eb1309f85e1da89607d101bf64fee96b2f6d4bd2b86709fa7f7",
     "organs/kernel-reach.mjs": "7541b9689e2644d1dab60264778ac7f4eee55095e02f07c4186576d8c58b6d91",
     "organs/reason-route.mjs": "5fd02a542d81817cb1279047c515d7ccbc8ee1ca30fb1d838ef4099ad6ecead6",
