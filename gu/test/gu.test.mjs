@@ -47,7 +47,8 @@ test('any language: placed by khora\'s gate, answered in its own fold when khora
   const wrong = await gu.ask('Who read the book?'); assert.equal(wrong.type, 'unread'); assert.equal(wrong.gap, 'language_mismatch', 'a question in another language than the document is not answered');
   const el = await gu.encounter('Ο Γιάννης έδωσε ένα βιβλίο στη Μαρία.'); assert.equal(el.language, 'ell'); assert.equal(el.answering, false); assert.equal(el.tier, 'lexical');
   assert.equal((await gu.ask('Ποιος έδωσε ένα βιβλίο;')).type, 'unread');
-  const ru = await gu.encounter('Привет, как дела?'); assert.equal(ru.gap.type, 'no_codec'); assert.equal(ru.language, 'rus');
+  const ru = await gu.encounter('Привет, как дела?'); assert.equal(ru.gap.type, 'codec_not_vendored', 'a codec catalogued but not built on this machine is not no_codec'); assert.equal(ru.language, 'rus'); assert.match(ru.gap.why, /vendor-ud-codec\.mjs rus/);
+  const fa = await gu.encounter('علی کتابی را به مریم داد.'); assert.equal(fa.language, 'fas'); assert.ok(!fa.gap, 'Persian: the codec is on disk under another code and is read');
   await gu.encounter('Mina gave Jonathan a book.');
   assert.equal((await gu.ask('Who gave Jonathan a book?')).text, 'Mina.', 'control: English is still answered');
   assert.equal((await gu.ask('Qui a donné un livre à Jonathan ?')).type, 'unread', 'a French question over an English document is not answered as English');

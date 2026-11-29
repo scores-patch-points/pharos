@@ -31,7 +31,7 @@
     "native/adapters/text/grain-typing.js": "5c1bd4d77c58866b7e87c9692a0010afbe0f92a8897b0ac71e95f628a458b216",
     "native/adapters/text/grammar-en.js": "11113ad74622254aa9803f0f09f525f5e7b796c03120658050b93544f87191ad",
     "native/adapters/text/grammar-packs.js": "bfa13335b1c54545ee6c2a78209d06d719e366dba133d934f14ef87a7ccf3f98",
-    "native/adapters/text/grammar-ud.js": "3de6a7915dbcce088b37f936d68163f8a83b53d79dd165c9daca1df811ffc750",
+    "native/adapters/text/grammar-ud.js": "7862dbbb6df21162900df07a99eb528f04cb5525763eed962c65907938627b4f",
     "native/adapters/text/greek-seam.js": "116ba2d41011514e0e441e563cd8166d1e6a3a8e09149dcb83af3303baa89e1f",
     "native/adapters/text/heard-nominals.js": "c2a014cba78e14df60594c8cef9c188f31e63a83f5f7d1686071e5c6b86ac79d",
     "native/adapters/text/karaka-map.mjs": "c53123d4935b9463b49478698c10c0a1579b0ef6cd45ee933bdf1a57070b934f",
@@ -86,7 +86,7 @@
     "native/chat/personas.mjs": "570e1833d1ea7b1aaa3236875385ab403fcaa47103b2fe51a26a7204b2b101b7",
     "native/chat/record.mjs": "f23f98faf2f55c6668f1de3b936cf7d7fd4eac37eda43a5036517a5ad461ec03",
     "native/chat/thread-lang.mjs": "bdfc8587ec2ae436fd6914fb51504f3235f9dc05ecc62ffdb09016d4e6460f45",
-    "native/chat/thread.mjs": "1218792ae786e79cd20468241f4d06f23ffc8ebef3c33f7fe1b76822dc31c71f",
+    "native/chat/thread.mjs": "8505af2f28a3f64391e779a4a68fa686a433dc8e248e86b4a507c2cc4ab6fa42",
     "native/demo/record.mjs": "ad40c2c73bec6bfc85b6b23c72d2fea4502c3e92a5c424f44aa56c2f6df3ace0",
     "native/interpretation/declarations.js": "b6f755b4256b10769e6effc940e5e6dbb8c1d876e86664fdd7c6373962eac8a9",
     "native/kernel/activation.js": "db42f97a3a7b07f34d16bc92ee277a407fd57d77cad53d9a61d2f9f04d5a2e45",
@@ -150,7 +150,7 @@
     "native/organs/witness-sentences.js": "0b74074189e392a8f671a91c2db25483c1753e883968649cad316bc20644d4a9",
     "native/priors-shipped/truecase-eng.json": "5c5ded4aaeae23222924a222cdda510233f547b17e9fb86db6fddf49ccfd4b7e",
     "native/priors/parser-eng-ewt.json": "d4a089fc19d1b27ca06e0992598814d193dc8c12bcf8d6a0a59f2dea84441fbc",
-    "native/reading.js": "947d488ffe7cd92f59969cdb1c8014aa24df93353cccf9daf413e965ec78eb3c",
+    "native/reading.js": "8ce025bab8232316d59184cde5149518de54c0d0ce97f9eeac306471dd82c00d",
     "native/the-fold/canon-ground.mjs": "fc99ae3db44ad53857a663978c75df132f49523dc739ffce02faf7e85365bf17",
     "native/the-fold/langid.mjs": "3c278cd7ef551b6399731f5ddae0da91bc8b33d4fe1b7ca0e405d280b9952f90",
     "native/the-fold/language-context.js": "7e1c951392771246cc4c95e823646f62de4a6e96031c31c217f70a19e50ba14d",
@@ -166,7 +166,7 @@
     "native/the-fold/read-quality.mjs": "3952dda989cb2e2c9b8bec7086d727266ce1beec4a60aaa587d624fd59dba63b",
     "native/the-fold/surprise-gate.mjs": "ee30b35a920210bbe4f2c9d1b65f8c7d25536e34fee46a4e2d51d60590053916"
    },
-   "commit": "8b1e2ee30ad251c7e223d4777cb2ece4e0135d37"
+   "commit": "dd6747213a203f1631a2eecb0bea708e50ee137b"
   },
   "penelope": {
    "repo": "scores-patch-points/penelope",
