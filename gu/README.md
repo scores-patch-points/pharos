@@ -18,7 +18,7 @@ khora's own gate (`reading.js readerFor`) places each document and each question
 | English | khora's chat thread: read, then answer from the fold | "Who told Mrs. Bennet about Netherfield?" gives "Mrs. Long." |
 | a language khora has a UD parser for (French, German, Spanish, ...) | khora's `thread-lang.mjs`: the language's own fold; a who/what/where question is answered with the span of the document that fills the asked role, with its byte address | fresh preregistered set, EXPLORATORY: 32 of 35 right, 0 wrong, 3 typed gaps; control 0 right (khora `eval/lang-chat/RESULTS-LANG-CHAT.md`) |
 | a language whose codec is catalogued but not built on this machine (Russian, Italian, Polish, Arabic, Hebrew, Hindi, Latin, ... 15 of the 56 the gate places) | a typed gap, `codec_not_vendored`, naming the licence (CC BY-NC-SA, not redistributable) and the command that builds it: `node janus/scripts/vendor-ud-codec.mjs <code>` | Russian: `codec_not_vendored` |
-| a language the gate places with no catalogued codec (Greek, Portuguese, Norwegian, Serbian, ...) | read by `readDocument` where it can (Greek: tier `lexical`); its questions are a typed gap `no_codec` | Greek: tier `lexical` |
+| a language the gate places with no catalogued codec (Greek, Portuguese, Norwegian, Serbian, ...) | a typed gap, `no_codec`; nothing is read (khora's gate refuses it before any read) | Greek: `no_codec` |
 | Ancient Greek | the case-marked seam reads it, but the chat does not ask for it: a gap | not wired |
 | a language the gate cannot place | a typed gap, `no_language`; nothing is read | |
 

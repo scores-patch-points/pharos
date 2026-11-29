@@ -8,9 +8,8 @@
 //
 // What gu needs is MEASURED, not declared: gu.json holds the files a traced run loaded (module or data), each at its sha256, grouped by
 // the checkout it lives in. Nothing is copied. Every step writes one entry to the pharos log: hashes and counts, never the words.
-// ANY language khora has a codec for: the language is placed by khora's own gate (reading.js readerFor), never assumed. English is chatted with
-// (thread); another language with a codec is READ (readDocument: cast, tier) and its questions are a typed gap, `no_answering_engine`, because
-// no engine in the nexus answers over a non-English read yet; a language with no codec is a typed gap `no_codec`. Never English by default.
+// ANY language khora has a UD parser for: the language is placed by khora's own gate (reading.js readerFor), never assumed. English has the full thread; another language with a
+// parser has its own fold and answers (thread-lang.mjs). A language with none is a typed gap: `no_codec`, or `codec_not_vendored` when its codec is catalogued but not built here. Never English by default.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -77,7 +76,7 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
   const k = st.pins.khora.home, pe = st.pins.penelope.home;
   const { makeThread } = await R.importFrom(k, 'native/chat/thread.mjs');
   const { ingestDocument, askFramed } = await R.importFrom(k, 'native/chat/ingest.mjs');
-  const { readerFor, readDocument } = await R.importFrom(k, 'native/reading.js');
+  const { readerFor } = await R.importFrom(k, 'native/reading.js');
   const { makeLangThread } = await R.importFrom(k, 'native/chat/thread-lang.mjs');
   const thread = await makeThread({ hl: 'http://127.0.0.1:1', know: null, codeRouter: null });   // no hyperlexicon service, no code router: the typed gaps stay typed
 
@@ -93,8 +92,8 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
     /**
      * encounter(text, { lang }) -> { language, ... }. `lang` (an ISO 639-3 stem) is for a caller that already knows; otherwise khora's gate places it.
      *   eng            -> khora's ingest (the chat thread): { paragraphs, read, sentences, facts, ... }
-     *   other, codec   -> khora's readDocument: { read: true, sentences, cast: [names], tier, clauseReader }; ask() on it is a typed gap
-     *   no codec / undecided -> { gap }
+     *   other, parser  -> khora's thread-lang fold: { read: true, sentences, facts, answering: true }
+     *   no parser / undecided -> { gap }
      */
     async encounter(text, { lang = null } = {}) {
       const g = lang ? { language: lang, gap: null } : await readerFor(text, {});
@@ -106,18 +105,12 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
         weave('gu-encounter', { language, sha256: hash(text), paragraphs: r.paragraphs, read: r.read, sentences: r.sentences, facts: r.facts, setAside: r.setAside?.length ?? 0, gap: r.gap ?? null });
         return { language, ...r };
       }
-      // a language with a UD parser has its own fold and answers (khora native/chat/thread-lang.mjs); one without is READ only (readDocument) and its questions are a typed gap
+      // a language with a UD parser has its own fold and answers (khora native/chat/thread-lang.mjs). The gate above refuses a language with none, so this gap is the same fact seen twice.
       const lt = await makeLangThread({ lang: language });
-      if (!lt.gap) {
-        const r = await lt.say(text); docRead = { language, thread: lt };
-        weave('gu-encounter', { language, sha256: hash(text), sentences: r.sentences, facts: r.facts, answering: true });
-        return { language, read: true, sentences: r.sentences, facts: r.facts, answering: true };
-      }
-      const r = await readDocument(text, { language, rows: true, minCharacters: 1 });
-      const c = r.entry?.competency ?? r.competency ?? {};
-      docRead = { language, thread: null, gap: lt.gap, tier: c.tier ?? null, clauseReader: c.clauseReader ?? null, cast: (r.cast ?? []).map((b) => b.surface).filter(Boolean) };
-      weave('gu-encounter', { language, sha256: hash(text), sentences: r.sentences?.length ?? null, cast: docRead.cast.length, tier: docRead.tier, clauseReader: docRead.clauseReader, answering: false });
-      return { language, read: true, sentences: r.sentences?.length ?? null, cast: docRead.cast, tier: docRead.tier, clauseReader: docRead.clauseReader, answering: false, gap: { type: lt.gap.gap, why: `${lt.gap.detail}: read, but its questions are not answered` } };
+      if (lt.gap) return { language, gap: { type: lt.gap.gap, why: lt.gap.detail } };
+      const r = await lt.say(text); docRead = { language, thread: lt };
+      weave('gu-encounter', { language, sha256: hash(text), sentences: r.sentences, facts: r.facts, answering: true });
+      return { language, read: true, sentences: r.sentences, facts: r.facts, answering: true };
     },
     /** ask(question) -> the reply { type, text, evidence, gap? }. A question is answered in the language of the document, from its own fold; any mismatch or gap is typed. */
     async ask(question) {
@@ -127,7 +120,7 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
       if (g.gap || g.language !== dl) r = { type: 'unread', handled: false, gap: g.gap?.gap ?? 'language_mismatch', language: g.language ?? null, text: `The question is ${g.language ? `in ${g.language}` : 'in a language I could not place'}; the document is ${dl}. I answer a question in the document's language only, so I have not answered.` };
       else if (dl === 'eng') r = await askFramed(thread, question);
       else if (docRead?.thread) r = await docRead.thread.ask(question);
-      else r = { type: 'unread', handled: false, gap: 'no_codec', language: dl, text: `I read this document as ${dl} (tier ${docRead?.tier ?? 'unknown'}), but ${docRead?.gap?.detail ?? 'it has no UD parser'}, so I have not answered.` };
+      else r = { type: 'unread', handled: false, gap: 'no_document', language: dl, text: 'No document in that language has been read, so I have not answered.' };
       weave('gu-turn', { q: hash(question), type: r.type ?? null, gap: r.gap ?? null, evidence: (r.evidence ?? []).length, framed: r.framed ?? false, answer: hash(r.text ?? '') });
       return r;
     },
