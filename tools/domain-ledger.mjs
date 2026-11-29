@@ -40,6 +40,10 @@ const walk = (dir, out = []) => {
   return out;
 };
 
+// THE PROTOCOL'S OWN ENTRIES (the owner's ruling, 2026-11-29: "make it so"): these are pharos's, not a repo's feature, and any writer of the protocol makes them. They are exempt by the
+// EXACT (kind, cell) pair, so a kind of the same name written at another cell still counts.
+export const PROTOCOL = Object.freeze(['kind|DEF·Figure', 'retract|NUL·Figure', 'frame|NUL·Ground']);
+
 /** every (kind, cell) a repo declares, with the files: [{ kind, cell, domain, files }] ; domain is the cell's, from cells.json */
 export function writes(repo, roots) {
   const found = new Map();
@@ -60,11 +64,12 @@ export function writes(repo, roots) {
 /** the ledger: what is in the owner's domain, what is out of it, what is new against the baseline, what the baseline carries that is gone */
 export function ledger(repo, domain, { roots = ['native', 'organs', 'gym', 'lib', 'src'], baseline = null } = {}) {
   const all = writes(repo, roots);
-  const inDomain = all.filter((w) => w.domain === domain), out = all.filter((w) => w.domain !== domain);
+  const mine = all.filter((w) => !PROTOCOL.includes(`${w.kind}|${w.cell}`));   // the protocol's own entries are not a repo's writes
+  const inDomain = mine.filter((w) => w.domain === domain), out = mine.filter((w) => w.domain !== domain);
   const known = new Map();
   if (baseline && fs.existsSync(baseline)) for (const l of fs.readFileSync(baseline, 'utf8').split('\n')) { if (!l.trim()) continue; try { const r = JSON.parse(l); known.set(r.id, r); } catch { /* an unreadable line carries nothing */ } }
   const ids = new Set(out.map((w) => `${w.kind}|${w.cell}`));
-  return { domain, found: all.length, inDomain: inDomain.length, outOfDomain: out, fresh: out.filter((w) => !known.has(`${w.kind}|${w.cell}`)), gone: [...known.keys()].filter((id) => !ids.has(id)) };
+  return { domain, found: mine.length, protocol: all.length - mine.length, inDomain: inDomain.length, outOfDomain: out, fresh: out.filter((w) => !known.has(`${w.kind}|${w.cell}`)), gone: [...known.keys()].filter((id) => !ids.has(id)) };
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);

@@ -48,3 +48,9 @@ test('tests, experiments and vendored code INSIDE a scanned root are not scanned
   assert.equal(ledger(d, 'Existence', { roots: ['native'] }).outOfDomain.length, 0);
   assert.equal(run(d, '--domain', 'Nonsense').status, 2);
 });
+
+test('the protocol\'s own entries (kind declarations, retractions, the frame) are exempt by the exact pair; the same kind name at another cell still counts', () => {
+  const d = repo({ 'native/a.mjs': OWN + `P.weave(h, { cell: "DEF·Figure", kind: "kind" });\nP.weave(h, { cell: "NUL·Figure", kind: "retract" });\nP.weave(h, { cell: "SYN·Pattern", kind: "frame" });\n` });
+  const e = ledger(d, 'Existence', { roots: ['native'] });
+  assert.equal(e.protocol, 2); assert.deepEqual(e.outOfDomain.map((x) => `${x.kind}|${x.cell}`), ['frame|SYN·Pattern']);
+});

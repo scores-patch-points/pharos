@@ -52,7 +52,7 @@ Two clusters: **(A) the chat thread** (`native/chat/record.mjs`, `ideation.mjs`,
 
 ## Decisions that unlock the rest
 
-1. **Protocol entries** (`kind` declarations at DEF·Figure, `retract` at NUL·Figure, pharos's `frame`): exempt from the domain rule, as the protocol's own? (Recommended: yes; the alternative is that pharos writes them for everyone.)
+1. **Protocol entries** (`kind` declarations at DEF·Figure, `retract` at NUL·Figure, pharos's `frame` at NUL·Ground): **exempt, as the protocol's own (the owner, 2026-11-29: "make it so")**, by the exact (kind, cell) pair. khora's `frame` at SYN·Pattern is a different pair and still counts.
 2. **The chat thread cluster (A):** retire khora's chat as an answerer and let penelope's `converse` be the one chat (it already does read, relate, judge, write), or move the chat's Interpretation writers into penelope and keep khora's chat as a thin reader. Either way khora's `correction` memory has to survive: it is an owner rule.
 3. **The read gate cluster (B):** the parse's role edges (`karaka`), identity and bindings are links, so Structure, so janus. That moves the code that computes them (khora's `karaka-total`, the pronoun binder, the UD parser's role labelling) into janus, with khora keeping beings, referents, signs and statements. It is the largest change.
 4. **`gender`:** an attribute of a being (Existence) or a definition (Interpretation)?
