@@ -1,0 +1,19 @@
+{
+  "lang": "en",
+  "operators": {
+    "NUL": "hold the void: declare absence, name the gap",
+    "SIG": "attend: register a difference",
+    "INS": "make an enduring instance",
+    "SEG": "cut: draw or dissolve a boundary",
+    "CON": "bond: join across a boundary",
+    "SYN": "compose a whole from parts",
+    "DEF": "define what holds within a frame",
+    "EVA": "judge against the definition",
+    "REC": "restructure the frame when judgment breaks it"
+  },
+  "grains": {
+    "Ground": "−1 · an ambient condition, substrate, atmosphere",
+    "Figure": "+1 · a specific, bounded entity or particular",
+    "Pattern": "emergent (τ) · a recurring regularity or process that unfolds over time"
+  }
+}
