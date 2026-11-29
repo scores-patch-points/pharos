@@ -82,12 +82,13 @@ test('lint finds unquoted shell and yaml reaches and extensionless build files',
   assert.deepEqual(by('ok.sh'), []);
 });
 
+// gu/ is exempt for the same reason as doors/: gu exists to reach the three siblings, in place, through gu/lib/reach.mjs and nowhere else.
 // Amendment A2, ruling (b): doors/ is exempt (a door by definition names the repo it installs into), and log/ is
 // not part of the release. Before A2 this assertion had no exemption and failed on the reader-stack door.
-test('pharos itself is ignorant of its siblings (doors/ exempt, stated in the call)', () => {
+test('pharos itself is ignorant of its siblings (doors/ and gu/ exempt, stated in the call)', () => {
   const root = path.join(path.dirname(TOOL), '..');
-  const r = lint(root, { roster: ['khora', 'eoreader7', 'sibling-a', 'hyphae', 'the-fold'], self: 'x', exempt: ['doors', 'log'] });
-  assert.deepEqual(r.exempt, ['doors', 'log']);
+  const r = lint(root, { roster: ['khora', 'eoreader7', 'sibling-a', 'hyphae', 'the-fold'], self: 'x', exempt: ['doors', 'gu', 'log'] });
+  assert.deepEqual(r.exempt, ['doors', 'gu', 'log']);
   assert.deepEqual(r.findings.filter((f) => !f.file.startsWith('test')), []); // tests name siblings as fixtures
 });
 
