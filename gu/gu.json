@@ -78,14 +78,15 @@
     "native/chat/compare-read.mjs": "de6849db4d33587a84b3f39d9946237cc1e1fc3fc3743f2a0e51518c9dbc4a8e",
     "native/chat/condense.mjs": "989b398f851b0690c1db28d2a338d13cfa9f0a8847b2d7ca496f9cd1bf738135",
     "native/chat/doors.mjs": "51bdc0c248f35f96b2ba09bc91a0326fa2b88f3e8e30e70b020c9139c1f58036",
-    "native/chat/engine.mjs": "6c7af215eec841331b9c329ab4eb1d92fcd6f9740100733a5dbea7e366d96c41",
+    "native/chat/engine.mjs": "174ebb7b43c8d3090901bbb407121863eea9925ac4567c5a6afc428df0fe4898",
     "native/chat/hunt-check.mjs": "c20ec0dda4c2f4d42d962c5a563ddf4cd48f77a6b0dae7e7e58fcde2d9bcfea4",
     "native/chat/ideation.mjs": "22bedba3384e1a01934f261e331055f9f544092bd166fceff93f200e2c4bb3b0",
     "native/chat/ingest.mjs": "3c513b2e3c1717af14aa97b50a8751ab56ad656e09905e1f27f346092a186056",
     "native/chat/janus-lint.mjs": "80a2042cc137fdcd2b90323dde8fea0a2db26dd040adf550c267db2128d795ba",
     "native/chat/personas.mjs": "570e1833d1ea7b1aaa3236875385ab403fcaa47103b2fe51a26a7204b2b101b7",
     "native/chat/record.mjs": "f23f98faf2f55c6668f1de3b936cf7d7fd4eac37eda43a5036517a5ad461ec03",
-    "native/chat/thread.mjs": "3deebabf3a52c05604b58205f2757790683de5230658823bbfc69e2c40b504eb",
+    "native/chat/thread-lang.mjs": "bdfc8587ec2ae436fd6914fb51504f3235f9dc05ecc62ffdb09016d4e6460f45",
+    "native/chat/thread.mjs": "1218792ae786e79cd20468241f4d06f23ffc8ebef3c33f7fe1b76822dc31c71f",
     "native/demo/record.mjs": "ad40c2c73bec6bfc85b6b23c72d2fea4502c3e92a5c424f44aa56c2f6df3ace0",
     "native/interpretation/declarations.js": "b6f755b4256b10769e6effc940e5e6dbb8c1d876e86664fdd7c6373962eac8a9",
     "native/kernel/activation.js": "db42f97a3a7b07f34d16bc92ee277a407fd57d77cad53d9a61d2f9f04d5a2e45",
@@ -165,7 +166,7 @@
     "native/the-fold/read-quality.mjs": "3952dda989cb2e2c9b8bec7086d727266ce1beec4a60aaa587d624fd59dba63b",
     "native/the-fold/surprise-gate.mjs": "ee30b35a920210bbe4f2c9d1b65f8c7d25536e34fee46a4e2d51d60590053916"
    },
-   "commit": "bdc2d92ee17dfb464b95bc0ae33a5488a4c534c7"
+   "commit": "8b1e2ee30ad251c7e223d4777cb2ece4e0135d37"
   },
   "penelope": {
    "repo": "scores-patch-points/penelope",

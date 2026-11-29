@@ -38,13 +38,15 @@ test('encounter, ask, derive: a document is read, a question answered from it, a
   assert.ok(!log.includes('Netherfield') && !log.includes('Zorblat'), 'the log holds hashes, not the document');
 });
 
-test('any language: placed by khora\'s gate, read when a codec exists, its questions a typed gap, a language with no codec a typed gap; never English by default', { skip }, async () => {
+test('any language: placed by khora\'s gate, answered in its own fold when khora has a UD parser for it, a typed gap when it has none; never English by default', { skip }, async () => {
   const gu = await openGu({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'gu-t-')) });
-  const fr = await gu.encounter("Marie a donné un livre à Pierre. Il l'a lu.");
-  assert.equal(fr.language, 'fra'); assert.ok(fr.read && fr.cast.length >= 1 && fr.tier, JSON.stringify(fr));   // the cast is NOT asserted to hold Marie: khora's French read finds only Pierre here (README, Open)
-  const q = await gu.ask('Qui a donné un livre ?');
-  assert.equal(q.gap, 'no_answering_engine'); assert.equal(q.handled, false); assert.match(q.text, /fra/);
-  const el = await gu.encounter('Ο Γιάννης έδωσε ένα βιβλίο στη Μαρία.'); assert.equal(el.language, 'ell'); assert.equal(el.tier, 'lexical');
+  const fr = await gu.encounter('Marie a donné un livre à Pierre. Pierre a lu le livre.');
+  assert.equal(fr.language, 'fra'); assert.ok(fr.answering && fr.facts >= 2, JSON.stringify(fr));
+  assert.equal((await gu.ask('Qui a lu le livre ?')).text, 'Pierre');
+  assert.equal((await gu.ask('Qui a donné un livre à Pierre ?')).text, 'Marie');
+  const wrong = await gu.ask('Who read the book?'); assert.equal(wrong.type, 'unread'); assert.equal(wrong.gap, 'language_mismatch', 'a question in another language than the document is not answered');
+  const el = await gu.encounter('Ο Γιάννης έδωσε ένα βιβλίο στη Μαρία.'); assert.equal(el.language, 'ell'); assert.equal(el.answering, false); assert.equal(el.tier, 'lexical');
+  assert.equal((await gu.ask('Ποιος έδωσε ένα βιβλίο;')).type, 'unread');
   const ru = await gu.encounter('Привет, как дела?'); assert.equal(ru.gap.type, 'no_codec'); assert.equal(ru.language, 'rus');
   await gu.encounter('Mina gave Jonathan a book.');
   assert.equal((await gu.ask('Who gave Jonathan a book?')).text, 'Mina.', 'control: English is still answered');

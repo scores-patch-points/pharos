@@ -10,10 +10,11 @@ const gu = await openGu({ dir, allowDrift: true });
 const fail = (...a) => { console.error('scenario failed:', ...a); process.exit(1); };
 
 // other languages: placed by khora's gate, read, and their questions a typed gap
-const fr = await gu.encounter("Marie a donné un livre à Pierre. Il l'a lu.");
+const fr = await gu.encounter('Marie a donné un livre à Pierre. Pierre a lu le livre.');
 const el = await gu.encounter('Ο Γιάννης έδωσε ένα βιβλίο στη Μαρία.');
 const fa = await gu.ask('Qui a donné un livre ?');
-if (fr.language !== 'fra' || el.language !== 'ell' || fa.gap !== 'no_answering_engine') fail('multilingual', fr.language, el.language, fa.gap);
+const ea = await gu.ask('Ποιος έδωσε ένα βιβλίο;');
+if (fr.language !== 'fra' || !fr.answering || fa.text !== 'Marie' || el.language !== 'ell' || el.answering || ea.type !== 'unread') fail('multilingual', fr.language, fa.text, el.language, ea.type);
 const ru = await gu.encounter('Привет, как дела?');
 if (!ru.gap) fail('a language with no codec must be a typed gap', JSON.stringify(ru));
 
