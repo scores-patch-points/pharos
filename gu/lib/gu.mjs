@@ -75,7 +75,7 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
   if (st.priors.state === 'drift' && !allowDrift) throw new R.GuGap('priors-drift', `priors differ from the pin: ${Object.keys(st.priors.drift).join(', ')}`, { drift: st.priors.drift });
   (opts.env ?? process.env).KHORA_PRIORS_DIR = priors.dir;   // khora's prior door reads its home once, at load: set it before the first import
 
-  const k = st.pins.khora.home, pe = st.pins.penelope.home;
+  const k = st.pins.Zenodotus.home, pe = st.pins.penelope.home;   // the reader/codecs live in Zenodotus
   const { makeThread } = await R.importFrom(k, 'native/chat/thread.mjs');
   const { ingestDocument, askFramed } = await R.importFrom(k, 'native/chat/ingest.mjs');
   const { readerFor } = await R.importFrom(k, 'native/reading.js');
