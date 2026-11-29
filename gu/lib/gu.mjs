@@ -138,7 +138,7 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
         if (via === 'pipeline' && conv) {
           const t = await conv.turn(question, { acts: convDefs.splice(0) });   // a definition applies once, on the next turn
           const said = (t.said ?? []).filter((x) => !x.void && x.text?.length);
-          if (said.length) r = { type: 'answer', handled: true, via: 'pipeline', text: said.map((x) => x.text.join(' ')).join(' '), verdict: said.map((x) => x.kind), evidence: said.map((x) => x.addr), refused: (t.refused ?? []).map((x) => x.type) };
+          if (said.length) r = { type: 'answer', handled: true, via: 'pipeline', text: said.map((x) => x.text.join(' ')).join(' '), verdict: said.map((x) => x.kind), evidence: said.map((x) => x.addr), grounds: said.flatMap((x) => x.grounds ?? []), premises: t.premises ?? [], products: (t.products ?? []).length, refused: (t.refused ?? []).map((x) => x.type) };
           else r = { type: 'unread', handled: false, via: 'pipeline', gap: 'pipeline_none', text: 'Nothing said in the document supports an answer (the world is open: that is not "no").', refused: (t.refused ?? []).map((x) => x.type) };
         }
         if (via === 'fold' || (r?.gap === 'pipeline_none' && fallback)) {
