@@ -147,6 +147,7 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
         }
       } else if (docRead?.thread) r = { ...(await docRead.thread.ask(question)), via: 'fold' };
       else r = { type: 'unread', handled: false, gap: 'no_document', language: dl, text: 'No document in that language has been read, so I have not answered.' };
+      if (!r) r = { type: 'unread', handled: false, gap: 'document_not_read', text: 'I have not read a document, so I have not answered.' };
       weave('gu-turn', { q: hash(question), via: r.via ?? null, type: r.type ?? null, gap: r.gap ?? null, verdict: r.verdict ?? null, evidence: (r.evidence ?? []).length, framed: r.framed ?? false, answer: hash(r.text ?? '') });
       return r;
     },
