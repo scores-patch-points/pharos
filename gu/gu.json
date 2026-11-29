@@ -44,6 +44,7 @@
     "native/adapters/text/name-gender.js": "3fff8c2079296bb9db50b81e6f35239e25cfbc17deb568bd786fec502e4781ef",
     "native/adapters/text/name-gender/dictionary-en.json": "0ae55d2772543f1af91f107b187d73321a651b9e9d23ac65369b251141ecbe4c",
     "native/adapters/text/name-prior.js": "65d4feaa58a23026bdfc65ac63afc1ce9f97d4f239a6ab31109f58300938e139",
+    "native/adapters/text/name-prior/eng.json": "da9749ec29c90e78119dd5208a3c643b5fa370a97ab6d8d731e0eb269b656621",
     "native/adapters/text/name-spans.js": "a67e76cfe310d6d63d071a010a1273ca0713ac8c7aa1d2d8d67eef065832ed27",
     "native/adapters/text/nest-from-read.js": "684cbedc6f6eb47c46b659c547f0f893f7657787df9eec20593e9f39f3bed950",
     "native/adapters/text/nested-clauses.js": "c1b0df58e51b39d0032489f6a54ef272959e92570693beeb9238710c1a0b2fd3",
@@ -53,6 +54,7 @@
     "native/adapters/text/pronoun-registers.js": "968e9942dbd609e5ba2f065ad049ca325fcf8a6d6c96cc8a951545793f08b379",
     "native/adapters/text/pronoun-registers/fra.json": "67592f5014963dd147353319156b307128ac549c4896f1d98bf6004a4127f35b",
     "native/adapters/text/pronouns.js": "38c575b621b76d353a04c525990161a9dc676a979e65dec018e137985d31bc2e",
+    "native/adapters/text/question-grammar.en.js": "72c8e6866c425d35617bd90388f2a6fb0dcf463b5b70b167b3bd4af82ec88c35",
     "native/adapters/text/quote-frames.js": "949140c4f2eb5568511feb4bbf6c66beb28d0bb9a467e95e10a265bafa9282e1",
     "native/adapters/text/reading-referents.js": "521d35ed4d500213e1867f5a0febc936ca3723b5f52b52a98a5b4b96d4f61213",
     "native/adapters/text/recase.mjs": "fc7af6422555c996b42d6d16fb14a9ea2f6ec848bea5809fcba9b236b85d175f",
@@ -180,10 +182,13 @@
   "penelope": {
    "repo": "scores-patch-points/penelope",
    "files": {
+    "organs/converse.mjs": "778cf82edeae63fc21d02a28027b6d9a4d7b43e6cb517357673953a7a9148969",
     "organs/derive-say.mjs": "5f49049a6b978eb1309f85e1da89607d101bf64fee96b2f6d4bd2b86709fa7f7",
-    "organs/kernel-reach.mjs": "7541b9689e2644d1dab60264778ac7f4eee55095e02f07c4186576d8c58b6d91"
+    "organs/kernel-reach.mjs": "7541b9689e2644d1dab60264778ac7f4eee55095e02f07c4186576d8c58b6d91",
+    "organs/say-eot.mjs": "4f479c997cfb1fe9e3b8773dd53d5e9adba26856bc4478220b18febebcc64085",
+    "organs/weave-mark.mjs": "63752c2b5f41851bf219b98aaa6763a16f96a4864a43ec5ce163214573fa389b"
    },
-   "commit": "1f2d8bcab0074efe362208705ca002d6e3ff3cfe"
+   "commit": "c1ebcca796a7d75c07bb87581c478bec0076dd59"
   },
   "Zenodotus": {
    "repo": "scores-patch-points/Zenodotus",
@@ -204,10 +209,13 @@
    "pos-eng.json"
   ],
   "files": {
+   "contractions-eng.json": "3fb6e26a248b65b8b50b9f90ec92b39960fbf57a1f64d3a851b49e69839e43c5",
    "contractions-fra.json": "c3ae3576474545e37ac5f6edeb525c238d594bfda6d9d2efe8438d0c7b3c142e",
    "conventions-eng.json": "f616511240e094cb077e05af0572eb62505fcf3df1e23118eae80a7928cc7351",
    "dotted-eng.json": "f90659e0c3a9eb554eca5edbff3e28b861634280fae7793fd4deffc75324ebcb",
+   "frame-eng.json": "469a9551aa0820e7c29cf0d2131e4d07a0b7157066710c839464f5c0b689e4ca",
    "frame-fra.json": "f2891fd2ab86dd852f19c95e2059cea5ca168db5943c99a1bd46121c59ddf71a",
+   "morph-cues-en.json": "1e011724ec22109fdcb528c20389c7c4a33a7d99e4c8a0942bf67748ea5673a8",
    "morphology-eng.json": "77f972b82800b561a17f37513adf710f96eded2da9e25ca1ec43c1ba45779915",
    "parser-eng-ewt.json": "d4a089fc19d1b27ca06e0992598814d193dc8c12bcf8d6a0a59f2dea84441fbc",
    "pos-afr.json": "ab4cdb7e12f8e7cfa98fcdafcd48c793728c106da4dc397dce30a66bbb4e261d",
@@ -270,9 +278,14 @@
    "punctuation-eng.json": "8a8a6e4a576b481f7f2fa491b2937ca94e820fdb8669118597da321dee053f9c",
    "punctuation-fra.json": "12de4c030a3f9509201d17be1b455673541f9cc2f9f556640bdc9c93c8175a48",
    "reading-rules.json": "8f3219b00552f3a4382ac7ca9b9b818974f729996da438ab276d16e36622e0d3",
+   "refusal-eng.json": "a5bfa1f2f42009ec832395e657229a08fdf7f3030f40c9f3731edf40651e7b28",
    "refusal-fra.json": "0add60e9f0d6e242c662d4208e904e3c1508a2e7feecf3db5d0d31ed4f29df5d",
+   "role-config-eng.json": "c5a77ca1c2618457f195f123ffe232c4999526e743497186694ec1305b85160e",
    "role-config-fra.json": "d08c20ab00cec95184d755895efd599bc9a9cb25ccda453a96b28b43a7c23d1d",
-   "time-prior.json": "31613cc62c34402c10250f56f2aab18baea5100ffc27f7c09bc5fbdda5059e0f"
+   "time-prior.json": "31613cc62c34402c10250f56f2aab18baea5100ffc27f7c09bc5fbdda5059e0f",
+   "ud-grammar-eng.json.gz": "d8f08def4fc00cd7eb69aaeec6ff37b6ac92e09fa64bc1c2c609a8fdfb50a0d1",
+   "ud-parser-eng-ewt.json.gz": "6da650f8169eac15106716a49aad90de2324c74d1335c121436cd2eab51e5dbd",
+   "unimorph-eng-pos.json.gz": "3255774bedbae27c8ba5e120a2745e21bdc5aff45c38a6ce73ff5ed0190e4ded"
   },
   "how": "The declared home is Zenodotus/derived-priors/read-priors, which does not exist yet (Zenodotus holds only pos-priors/pos-prior-en.json, a different schema); today the files are found in janus/priors. Set KHORA_PRIORS_DIR to use another folder."
  },

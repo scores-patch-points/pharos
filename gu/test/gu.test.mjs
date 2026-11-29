@@ -51,7 +51,8 @@ test('any language: placed by khora\'s gate, answered in its own fold when khora
   const ru = await gu.encounter('Привет, как дела?'); assert.equal(ru.gap.type, 'codec_not_vendored', 'a codec catalogued but not built on this machine is not no_codec'); assert.equal(ru.language, 'rus'); assert.match(ru.gap.why, /vendor-ud-codec\.mjs rus/);
   const fa = await gu.encounter('علی کتابی را به مریم داد.'); assert.equal(fa.language, 'fas'); assert.ok(!fa.gap, 'Persian: the codec is on disk under another code and is read');
   await gu.encounter('Mina gave Jonathan a book.');
-  assert.equal((await gu.ask('Who gave Jonathan a book?')).text, 'Mina.', 'control: English is still answered');
+  const viaPipeline = await gu.ask('Who gave Jonathan a book?'); assert.equal(viaPipeline.via, 'pipeline'); assert.equal(viaPipeline.text, 'Mina gave a book.', 'the pipeline WRITES the premise\'s clause core (the recipient is left out by design), not a span');
+  assert.equal((await gu.ask('Who gave Jonathan a book?', { via: 'fold' })).text, 'Mina.', 'control: the fold still answers with the span');
   assert.equal((await gu.ask('Qui a donné un livre à Jonathan ?')).type, 'unread', 'a French question over an English document is not answered as English');
 });
 
@@ -62,4 +63,22 @@ test('the command line chats in French and says what it did (it crashed on a lan
   const gr = path.join(dir, 'el.txt'); fs.writeFileSync(gr, 'Ο Γιάννης έδωσε ένα βιβλίο στη Μαρία.\n');
   const g = spawnSync(process.execPath, [new URL('../bin/gu.mjs', import.meta.url).pathname, 'chat', gr, '--log', dir, '-q', 'Ποιος έδωσε ένα βιβλίο;'], { encoding: 'utf8' });
   assert.equal(g.status, 0, g.stderr); assert.match(g.stderr, /ell: gap .*no_codec/); assert.match(g.stdout, /have not answered/);
+});
+
+test('the pipeline (English): read by khora, related over a declared relation, judged, and WRITTEN by penelope; stated and follows are told apart; an unsupported question says so', { skip }, async () => {
+  const gu = await openGu({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'gu-t-')) });
+  gu.define({ relation: 'succeed', shape: 'adjacency', giver: 'owner:test' });
+  const e = await gu.encounter('Then Zorblat succeeded Quenlo.\n\nThen Quenlo succeeded Marivel.');
+  assert.equal(e.via, 'pipeline'); assert.equal(e.premises, 2);
+  const stated = await gu.ask('Did Zorblat succeed Quenlo?'); assert.equal(stated.via, 'pipeline'); assert.deepEqual(stated.verdict, ['stated']); assert.equal(stated.text, 'Zorblat succeeded Quenlo.');
+  const follows = await gu.ask('Did Zorblat succeed Marivel?'); assert.deepEqual(follows.verdict, ['follows']); assert.equal(follows.text, 'Zorblat succeeded Marivel.', 'a sentence the document never wrote, derived under the declared relation');
+  const none = await gu.ask('Did Marivel succeed Zorblat?', { fallback: false }); assert.equal(none.type, 'unread'); assert.equal(none.gap, 'pipeline_none'); assert.match(none.text, /not "no"/, 'open world: nothing said is not no');
+  const fold = await gu.ask('Did Marivel succeed Zorblat?'); assert.equal(fold.via, 'fold', 'the fallback is labelled');
+});
+
+test('control built to fail: with no declared relation nothing follows (the derivation needs a giver)', { skip }, async () => {
+  const gu = await openGu({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'gu-t-')) });
+  await gu.encounter('Then Zorblat succeeded Quenlo.\n\nThen Quenlo succeeded Marivel.');
+  const r = await gu.ask('Did Zorblat succeed Marivel?', { fallback: false });
+  assert.notDeepEqual(r.verdict, ['follows']); assert.equal(r.gap, 'pipeline_none');
 });

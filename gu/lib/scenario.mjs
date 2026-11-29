@@ -18,7 +18,13 @@ if (fr.language !== 'fra' || !fr.answering || fa.text !== 'Marie' || el.language
 const ru = await gu.encounter('Привет, как дела?');
 if (!ru.gap) fail('a language with no codec must be a typed gap', JSON.stringify(ru));
 
-// English: read, asked, derived
+// English, the pipeline: read, related over a declared relation, judged and written
+gu.define({ relation: 'succeed', shape: 'adjacency', giver: 'owner:scenario' });
+const pe = await gu.encounter('Then Zorblat succeeded Quenlo.\n\nThen Quenlo succeeded Marivel.');
+const pf = await gu.ask('Did Zorblat succeed Marivel?');
+if (pe.via !== 'pipeline' || pf.via !== 'pipeline' || pf.verdict?.[0] !== 'follows') fail('pipeline', JSON.stringify(pe), JSON.stringify(pf));
+
+// English, the fold (the labelled fallback): read, asked, derived
 await gu.encounter('Mr. Bennet replied that he had not.\n\nMrs. Long told Mrs. Bennet about Netherfield.');
 const a = await gu.ask('Who told Mrs. Bennet about Netherfield?');
 const d = await gu.derive({ sentences: ['Zorblat succeeded Quenlo.', 'Quenlo succeeded Marivel.'], relation: 'succeed', giver: 'owner:scenario' });

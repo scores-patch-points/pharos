@@ -9,13 +9,34 @@ node gu/bin/gu.mjs derive chain.txt --relation succeed --giver owner:you   # one
 node gu/bin/gu.mjs pin                           # re-measure what gǔ needs and rewrite gu.json (deliberate, like `pharos ack`)
 ```
 
+## The pipeline (English)
+
+For an English document gǔ is penelope's whole spine, driven turn by turn (`organs/converse.mjs`):
+
+| stage | who | what happens |
+|---|---|---|
+| READ | khora | each paragraph of the document is read by the canonical reader |
+| HEAR | penelope | statements become premises on a ledger; a denial takes a premise back |
+| DEF | the asker | a relation is declared composable, with a giver (`gu chat ... --define succeed:adjacency:owner:you`); without it nothing composes |
+| SYN | the derivation floor | the premises are closed under the declared relation, with provenance |
+| EVA | penelope | each question is judged: **stated**, **follows**, **denied**, **both** or **none** (open world: none is never "no") |
+| SAY | penelope | the answer is WRITTEN from a meaning record through the language's grammar (never a stock sentence); a none writes nothing |
+
+Measured on a small chain (`Zorblat succeeded Quenlo. Quenlo succeeded Marivel.`, relation declared): "Did Zorblat succeed Quenlo?" is **stated**; "Did Zorblat succeed Marivel?" **follows**, in a sentence the document never wrote; "Did Marivel succeed Zorblat?" has no support, and gǔ says so.
+
+**It is stricter than khora's fold.** It answers only what it can put on the ledger as a relation between admitted referents (a name used only to start a sentence is not yet admitted), so it said nothing for "Mrs. Long told Mrs. Bennet about Netherfield." When the pipeline has nothing, gǔ falls back to khora's fold and **labels the answer `via: fold`** (`--no-fallback` turns that off, `--fold` asks the fold only). Its sentences are the clause core of a premise ("Mina gave a book." for "Who gave Jonathan a book?": the recipient is left out by design).
+
+**What "janus" is here.** The relate step runs khora's `native/organs/derivation.js`, which is the file penelope's pipeline names ("janus's derivation floor"). janus's own `derivation.js` is a different file (they have drifted), and a traced run loads no code from the janus repo, only its priors. That is how penelope built it; gǔ does not choose it, and it is open for the owner.
+
+**English only.** `converse` writes through the English grammar, so another language uses khora's per-language fold (below), which reads and answers but is not this pipeline.
+
 ## Any language
 
 khora's own gate (`reading.js readerFor`) places each document and each question; gǔ never assumes English. A question is answered in the language of the document.
 
 | the text is | gǔ does | measured |
 |---|---|---|
-| English | khora's chat thread: read, then answer from the fold | "Who told Mrs. Bennet about Netherfield?" gives "Mrs. Long." |
+| English | the pipeline above (khora reads, the derivation floor relates, penelope judges and writes); khora's chat thread as the labelled fallback | chain: stated / follows / none as above; fold fallback: "Who told Mrs. Bennet about Netherfield?" gives "Mrs. Long." |
 | a language khora has a UD parser for (French, German, Spanish, ...) | khora's `thread-lang.mjs`: the language's own fold; a who/what/where question is answered with the span of the document that fills the asked role, with its byte address | fresh preregistered set, EXPLORATORY: 32 of 35 right, 0 wrong, 3 typed gaps; control 0 right (khora `eval/lang-chat/RESULTS-LANG-CHAT.md`) |
 | a language whose codec is catalogued but not built on this machine (Russian, Italian, Polish, Arabic, Hebrew, Hindi, Latin, ... 15 of the 56 the gate places) | a typed gap, `codec_not_vendored`, naming the licence (CC BY-NC-SA, not redistributable) and the command that builds it: `node janus/scripts/vendor-ud-codec.mjs <code>` | Russian: `codec_not_vendored` |
 | a language the gate places with no catalogued codec (Greek, Portuguese, Norwegian, Serbian, ...) | a typed gap, `no_codec`; nothing is read (khora's gate refuses it before any read) | Greek: `no_codec` |
@@ -32,10 +53,10 @@ Why "no codec" was wrong (measured over the 56 languages khora's gate places, kh
 
 | from | what | measured |
 |---|---|---|
-| khora | 159 files: the document chat, the language fold, the reader and the language gate | loaded by the trace |
-| penelope | `organs/derive-say.mjs`, `organs/kernel-reach.mjs` | loaded by the trace |
+| khora | 170 files: the reader, the derivation floor, the document chat, the language fold and the language gate | loaded by the trace |
+| penelope | 5 files: `organs/converse.mjs` (the pipeline), `say-eot.mjs` (the writer), `weave-mark.mjs`, `derive-say.mjs`, `kernel-reach.mjs` | loaded by the trace |
 | Zenodotus | `derived-priors/act-priors/act-prior-en.json` | loaded by the trace |
-| priors | 69 files: English (`pos-eng`, `pos-eng-lexicon`, `morphology`, `punctuation`, `dotted`, `conventions`, `reading-rules`, `parser-eng-ewt`), French (`contractions`, `frame`, `punctuation`, `refusal`, `role-config`), `time-prior`, and the 57 `pos-<lang>` files the language gate scans | loaded by the trace |
+| priors | 77 files: English (`pos-eng`, `pos-eng-lexicon`, `morphology`, `punctuation`, `dotted`, `conventions`, `reading-rules`, `parser-eng-ewt`), French (`contractions`, `frame`, `punctuation`, `refusal`, `role-config`), `time-prior`, and the 57 `pos-<lang>` files the language gate scans | loaded by the trace |
 | janus | **no code**: 0 modules loaded; janus is only where the priors sit today | loaded by the trace |
 
 A language gets a reader only if its priors are in the home; one the gate scans but has no reader for is `no_codec`.
