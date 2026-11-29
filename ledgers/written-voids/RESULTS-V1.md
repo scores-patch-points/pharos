@@ -11,6 +11,9 @@
 | V1-3 | real-log copy: all 20 proven by their void, each under 5% | all 20 proven; median 1.6%, minimum 1.5%, **maximum 5.9%** | **FAILS** (the maximum) |
 | mutants | M1 to M4 caught | all four caught (M2, M3, M4 by the targeted tests only) | HOLDS |
 
+## Merged after the run
+`main` moved to `97fa8df` (`latestOf`) after the run. It was merged into this branch with one conflict (both added a block at the same place; both kept). **The numbers above belong to the frozen code**, not the merged file, which passes the suite (123 of 123) and was not re-measured.
+
 ## Reported, no decision (V1-4)
 - **Cost grows with the void's age**, because a re-ask reads everything written since the void. Median share by age (jsonl / phb): under a tenth of the log 11% / 8%; to a quarter 36% / 32%; to a half 71% / 67%; older 97% / 97%.
 - **Real-log copy** (296 files, 135 MB): a re-ask took a median **40 ms** against **10.6 s** for one full view. The **first** ask took **42 s** and writing the void **21 s**: the first ask reads the whole log backward before falling back to the full view. On those figures a void pays for itself only after about five re-asks of the same absent address. A void was **18.8 KB** (one offset per file). Timings were taken while other work ran on the machine.
