@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { status, openGu, GuGap } from '../lib/gu.mjs';
 import * as R from '../lib/reach.mjs';
 
@@ -45,11 +46,20 @@ test('any language: placed by khora\'s gate, answered in its own fold when khora
   assert.equal((await gu.ask('Qui a lu le livre ?')).text, 'Pierre');
   assert.equal((await gu.ask('Qui a donné un livre à Pierre ?')).text, 'Marie');
   const wrong = await gu.ask('Who read the book?'); assert.equal(wrong.type, 'unread'); assert.equal(wrong.gap, 'language_mismatch', 'a question in another language than the document is not answered');
-  const el = await gu.encounter('Ο Γιάννης έδωσε ένα βιβλίο στη Μαρία.'); assert.equal(el.language, 'ell'); assert.equal(el.answering, false); assert.equal(el.tier, 'lexical');
-  assert.equal((await gu.ask('Ποιος έδωσε ένα βιβλίο;')).type, 'unread');
+  const el = await gu.encounter('Ο Γιάννης έδωσε ένα βιβλίο στη Μαρία.'); assert.equal(el.language, 'ell'); assert.equal(el.gap.type, 'no_codec', 'Greek has no catalogued codec: nothing is read, and the gap says so');
+  assert.equal((await gu.ask('Ποιος έδωσε ένα βιβλίο;')).type, 'unread', 'a Greek question over a French document is not answered');
   const ru = await gu.encounter('Привет, как дела?'); assert.equal(ru.gap.type, 'codec_not_vendored', 'a codec catalogued but not built on this machine is not no_codec'); assert.equal(ru.language, 'rus'); assert.match(ru.gap.why, /vendor-ud-codec\.mjs rus/);
   const fa = await gu.encounter('علی کتابی را به مریم داد.'); assert.equal(fa.language, 'fas'); assert.ok(!fa.gap, 'Persian: the codec is on disk under another code and is read');
   await gu.encounter('Mina gave Jonathan a book.');
   assert.equal((await gu.ask('Who gave Jonathan a book?')).text, 'Mina.', 'control: English is still answered');
   assert.equal((await gu.ask('Qui a donné un livre à Jonathan ?')).type, 'unread', 'a French question over an English document is not answered as English');
+});
+
+test('the command line chats in French and says what it did (it crashed on a language with its own fold before: the summary read a cast that only a read-only language has)', { skip }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gu-cli-')); const doc = path.join(dir, 'fr.txt'); fs.writeFileSync(doc, 'Marie a donné un livre à Pierre.\n');
+  const r = spawnSync(process.execPath, [new URL('../bin/gu.mjs', import.meta.url).pathname, 'chat', doc, '--log', dir, '-q', 'Qui a donné un livre à Pierre ?'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr); assert.match(r.stderr, /fra: read 1 sentences/); assert.match(r.stdout, /A: Marie/);
+  const gr = path.join(dir, 'el.txt'); fs.writeFileSync(gr, 'Ο Γιάννης έδωσε ένα βιβλίο στη Μαρία.\n');
+  const g = spawnSync(process.execPath, [new URL('../bin/gu.mjs', import.meta.url).pathname, 'chat', gr, '--log', dir, '-q', 'Ποιος έδωσε ένα βιβλίο;'], { encoding: 'utf8' });
+  assert.equal(g.status, 0, g.stderr); assert.match(g.stderr, /ell: gap .*no_codec/); assert.match(g.stdout, /have not answered/);
 });

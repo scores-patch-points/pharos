@@ -25,7 +25,7 @@ try {
   else if (cmd === 'chat' && argv[1]) {
     const gu = await open(); const text = fs.readFileSync(argv[1], 'utf8');
     const r = await gu.encounter(text);
-    console.error(`${r.language ?? 'language undecided'}: ${r.gap ? `gap ${JSON.stringify(r.gap)}` : r.paragraphs ? `read ${r.read}/${r.paragraphs} paragraphs, ${r.sentences} sentences, ${r.facts} facts` : `read, tier ${r.tier}, ${r.cast.length} named referents`}`);
+    console.error(`${r.language ?? 'language undecided'}: ${r.gap ? `gap ${JSON.stringify(r.gap)}` : r.paragraphs ? `read ${r.read}/${r.paragraphs} paragraphs, ${r.sentences} sentences, ${r.facts} facts` : `read ${r.sentences} sentences, ${r.facts} facts, answering in its own fold`}`);
     const qs = flags('-q');
     if (qs.length) for (const q of qs) { const a = await gu.ask(q); console.log(`Q: ${q}\nA: ${a.text ?? `(${a.type}: no answer)`}`); }
     else if (process.stdin.isTTY) { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); for (;;) { const q = await rl.question('? '); if (!q.trim()) break; const a = await gu.ask(q); console.log(a.text ?? `(${a.type}: no answer)`); } rl.close(); }
