@@ -6,7 +6,7 @@
 //   node gym/text-regex-ratchet.mjs --tighten --why "..." APPEND a green mark for baseline hits that are gone
 //   --root <dir> (repeatable; default: those of organs, gym, native, lib, eoql/src that exist)  --baseline <file>
 //
-// THE RULE (the owner's, 2026-11-18/19 and the standing no-regex law: janus fa3e72c "claims-from-rows: no regex", GL-EN-10 "a structure, never a regex"): a sentence, a question, a name or a relation is read by the reader's rows (the
+// THE RULE (the owner's, 2026-11-18/19 and the standing no-regex law: "claims-from-rows: no regex", GL-EN-10 "a structure, never a regex"): a sentence, a question, a name or a relation is read by the reader's rows (the
 // parser's own tags: upos, deprel, feats, offsets), never by a pattern or a word list matched against the text. A pattern on a path, a hash, an id or a file format is not language and is declared so on the same or the
 // previous line:  // regex-ok: <why it is not language>   (a reason is required: an empty one does not exempt).
 // WHY A RATCHET: the existing uses are real and are not all language; a ban would be noise and would be bypassed. The baseline records what is carried today (append-only; a fixed hit stays on the record as green, and returns as NEW red).
