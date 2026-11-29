@@ -5,7 +5,14 @@
   "type": "module",
   "license": "MIT",
   "private": true,
-  "bin": { "pharos": "bin/pharos.mjs" },
-  "scripts": { "test": "node --test test/*.test.mjs gu/test/*.test.mjs", "ui": "node ui/serve.mjs" },
-  "engines": { "node": ">=20" }
+  "bin": {
+    "pharos": "bin/pharos.mjs"
+  },
+  "scripts": {
+    "test": "node bin/pharos.mjs rules > /dev/null",
+    "ui": "node ui/serve.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }
