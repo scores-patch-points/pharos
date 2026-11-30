@@ -37,11 +37,12 @@ try {
     const r = await gu.derive({ sentences, relation: flag('--relation'), giver: flag('--giver') });
     out({ said: r.said.map((s) => s.text), refused: r.refused.map((x) => ({ type: x.type, why: x.why })) });
     process.exit(0);
-  } else if (cmd === 'research' && argv[1]) {
-    const gu = await open(); const text = fs.readFileSync(argv[1], 'utf8');
-    const q = (flags('-q')[0]) ?? null;
-    const r = await gu.research({ text, question: { text: q, qid: flag('--qid') ?? null, source: 'cli' }, verb: flag('--verb'), from: flag('--from') });
-    out({ answer: r.answer, cost: r.cost, converged: r.converged, contested: !!r.contested, ties: r.ties, path: (r.path ?? []).map((s) => `${s.from} ${s.dir}${s.rel}${s.dir} ${s.to}`) });
+  } else if (cmd === 'research' && (argv[1] || has('--web'))) {
+    const gu = await open(); const q = (flags('-q')[0]) ?? null;
+    const r = has('--web')
+      ? await gu.researchWeb({ question: q, qid: flag('--qid') ?? null, verb: flag('--verb'), from: flag('--from') })
+      : await gu.research({ text: fs.readFileSync(argv[1], 'utf8'), question: { text: q, qid: flag('--qid') ?? null, source: 'cli' }, verb: flag('--verb'), from: flag('--from') });
+    out({ answer: r.answer, cost: r.cost, converged: r.converged, contested: !!r.contested, ties: r.ties, gap: r.gap ?? null, path: (r.path ?? []).map((s) => `${s.from} ${s.dir}${s.rel}${s.dir} ${s.to}`) });
     process.exit(0);
   } else { console.error('usage: gu where | pin | chat <file> [-q "..."] | research <file> -q "..." [--verb v] [--from e] | derive <file> --relation <lemma> [--giver <who>]   (--log <dir>, --allow-drift)'); process.exit(2); }
 } catch (e) {

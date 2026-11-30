@@ -93,7 +93,7 @@ export function memberOf(concepts, kind) {
   return (node) => set.has(norm(node));
 }
 
-export default { buildGraph, compose, research, normNode, memberOf, induceConcepts };
+export default { buildGraph, compose, research, normNode, memberOf, induceConcepts, knownEntity };
 
 // ── INS·Pattern induction: a kind is EARNED from the material's own roles. ──
 /** induceConcepts(edges) -> [{ kind, members, basis }]. For each relation, the set
@@ -109,4 +109,11 @@ export function induceConcepts(edges = []) {
     out.push({ kind: `${r}-object`, members: [...obj], basis: `object of ${r}` });
   }
   return out;
+}
+
+/** knownEntity(question) -> the proper-noun run in a question ("Currer Bell"), a
+ *  default start node for the join. Not a parser; a disclosed heuristic. */
+export function knownEntity(question) {
+  const m = /([A-Z][\p{L}'-]+(?:\s+[A-Z][\p{L}'-]+)+)/u.exec(String(question ?? ""));
+  return m ? m[1] : null;
 }

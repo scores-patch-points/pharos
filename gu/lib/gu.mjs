@@ -1,5 +1,7 @@
 // gu/lib/gu.mjs: gǔ (鼓, the drum that carries a signal across a distance). The least pharos needs to ENCOUNTER a document, REASON over
 import { runResearch } from './research-run.mjs';
+import { retrieve } from './web.mjs';
+import { knownEntity } from './research.mjs';
 // what it read and GENERATE an answer, holding none of the readers' code.
 //
 //   THE PIPELINE (English, default): penelope organs/converse.mjs: READ (khora readDocument) -> HEAR (statements become premises) -> DEF (the asker's declared relation) -> SYN (the derivation floor
@@ -166,6 +168,17 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
       const w = await readDocument(String(text ?? ''), { language: 'en', rows: true, minCharacters: 1 });
       const edges = (w.edges ?? []).map((e) => ({ s: e.end1Face ?? e.end1, rel: e.label, o: e.end2Face ?? e.end2 }));
       return runResearch({ dir: h.dir, question: { qid: question.qid ?? null, text: question.text ?? null, verb, from, source: question.source ?? 'research' }, evidence: edges, concepts });
+    },
+    /** researchWeb({ question, verb, from }) -> retrieve evidence from the open web,
+     *  read it, then the same induced-concept join + converge + thought weave. */
+    async researchWeb({ question, qid = null, verb = null, from = null } = {}) {
+      const pages = await retrieve(question, { limit: 2 });
+      if (!pages.length) return { answer: null, gap: 'no_evidence', question };
+      const text = pages.map((p) => `${p.title}\n${p.text}`).join('\n\n');
+      const w = await readDocument(text, { language: 'en', rows: true, minCharacters: 1 });
+      const edges = (w.edges ?? []).map((e) => ({ s: e.end1Face ?? e.end1, rel: e.label, o: e.end2Face ?? e.end2 }));
+      const start = from ?? knownEntity(question);
+      return runResearch({ dir: h.dir, question: { qid, text: question, verb, from: start, source: 'web', cites: pages.map((p) => `wikipedia:${p.title}`) }, evidence: edges });
     },
   };
 }
