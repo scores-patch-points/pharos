@@ -19,7 +19,8 @@ async function turn(id, text) {
   const sentences = String(text).split(/(?<=[.?!;])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
   const parts = sentences.length ? sentences : [String(text)];
   for (const part of parts) {
-    const r = await s.clue(part);
+    const r = await Promise.race([s.clue(part), new Promise((res) => setTimeout(() => res({ turn: -1, pages: [], facts: [], timeout: true }), 45000))]);
+    if (r.timeout) { conv.work.push({ turn: conv.work.length + 1, text: part, sources: [], facts: [], timeout: true }); continue; }
     conv.work.push({
       turn: r.turn, text: part,
       sources: r.pages.slice(0, 4).map((p) => ({ title: p.title, url: p.url, source: p.source, excerpt: String(p.text).replace(/\s+/g, ' ').slice(0, 320) })),

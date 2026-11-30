@@ -33,6 +33,22 @@ async function fetchVia(u, { ms = 30000 } = {}) {
   return null;
 }
 const jinaClean = (t) => t.replace(/^Title:.*\n/m, '').replace(/^URL Source:.*\n/m, '').replace(/^Published Time:.*\n/m, '').replace(/^Warning:.*\n/m, '').replace(/^Markdown Content:\s*/m, '');
+const CHROME = /^(page contents not supported|jump to content|main page|appearance|personal tools|navigation|toggle|create account|log in|donate|contents|current events|random article|about wikipedia|contact us|help|learn to edit|community portal|recent changes|upload file|special pages|what links here|related changes|tools|print\/export|languages?)\b/i;
+/** strip scripts/styles/HTML/markdown-chrome -> readable prose only. */
+const cleanText = (t) => String(t ?? '')
+  .replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ')
+  .replace(jinaClean ? /^Title:.*$/gmi : /(?!)/, '').replace(/^URL Source:.*$/gmi, '').replace(/^Published Time:.*$/gmi, '').replace(/^Markdown Content:\s*/mi, '')
+  .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+  .split('\n').filter((l) => { const x = l.trim(); if (!x) return false; if (CHROME.test(x)) return false; if (/color automatic light dark|wgMonthNames|clientpref|mw-|vector-feature|document\.|function\s*\(|\.replace\(|addEventListener/i.test(x)) return false; return true; })
+  .join(' ').replace(/\s+/g, ' ').trim();
+/** Wikipedia's own clean plaintext extract (explaintext), direct or server-side. */
+async function wpExtract(title) {
+  const u = `https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&format=json&titles=${encodeURIComponent(title)}`;
+  try { const j = await getJson(u); const p = Object.values(j.query?.pages ?? {})[0]; if (p?.extract) return p.extract; } catch { /* fall through */ }
+  const raw = await fetchVia(u);
+  if (raw) { const txt = jinaClean(raw); try { const j = JSON.parse(txt); const p = Object.values(j.query?.pages ?? {})[0]; if (p?.extract) return p.extract; } catch { const m = txt.match(/"extract":"((?:[^"\\]|\\.)*)"/); if (m) { try { return JSON.parse('"' + m[1] + '"'); } catch { /* ignore */ } } } }
+  return null;
+}
 
 /** search(query) -> Wikipedia titles (direct API). */
 export async function search(query, { limit = 3, lang = 'en' } = {}) {
@@ -98,6 +114,8 @@ export async function ddgSearch(query, { limit = 6 } = {}) {
 }
 /** Fetch a page's readable text: proxy -> direct -> r.jina.ai. */
 export async function readPage(url, { chars = 6000 } = {}) {
+  const wm = url.match(/^https?:\/\/en\.wikipedia\.org\/wiki\/(.+)$/);
+  if (wm) { const ex = await wpExtract(decodeURIComponent(wm[1]).replace(/_/g, ' ')); if (ex && ex.length > 200) return cleanText(ex).slice(0, chars); }
   const targets = [];
   const p = proxied(url); if (p) targets.push(p);
   targets.push(url, JINA + url);
@@ -105,7 +123,7 @@ export async function readPage(url, { chars = 6000 } = {}) {
     try {
       const r = await getText(target, { ms: 20000 });
       if (r.status !== 200 || r.text.length < 400) continue;
-      const text = decode(target.startsWith(JINA) ? jinaClean(r.text) : r.text);
+      const text = cleanText(target.startsWith(JINA) ? jinaClean(r.text) : r.text);
       if (text.length > 200) return text.slice(0, chars);
     } catch { /* next */ }
   }
