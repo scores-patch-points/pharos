@@ -63,7 +63,8 @@ export async function pipeline({ dir, text, sources, question, assertion, from, 
     let nullSupport = 0;
     for (const d of decoys) { const sd = await swarm(d, w); nullSupport = Math.max(nullSupport, sd.support); }
     const present = sw.support > nullSupport && !negated && !hypothetical;   // beats its own null
-    per.push({ name, edges, support: sw.support, nullSupport, total: sw.total, negated, hypothetical, ofRead, present });
+    const attesting = sw.eyes.filter((e) => e.has).map((e) => e.name);
+    per.push({ name, edges, support: sw.support, nullSupport, total: sw.total, negated, hypothetical, ofRead, present, attesting });
   }
 
   // the join over ALL sources' facts, typed by the asked kind/verb
@@ -77,11 +78,13 @@ export async function pipeline({ dir, text, sources, question, assertion, from, 
   const negSrcs = per.filter((p) => p.negated).map((p) => p.name);
   const contested = presentSrcs.length > 0 && negSrcs.length > 0;
   const asserted = !contested && presentSrcs.length >= 1;                 // beats the measured null; count disclosed, not gated
+  const instruments = [...new Set(per.flatMap((p) => p.attesting ?? []))];   // independent INSTRUMENTS, not just sources
+  const singleInstrument = instruments.length <= 1 && presentSrcs.length > 0;
   const ofAll = per.flatMap((p) => p.ofRead);
-  q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'verdict', addr: `verdict:${(question ?? '').slice(0, 20)}`, body: { answer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, nullSupport: p.nullSupport, negated: p.negated })), corroboration: { presentSources: presentSrcs.length, of: per.length, negatingSources: negSrcs.length }, contested, asserted }, of: ofAll }));
+  q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'verdict', addr: `verdict:${(question ?? '').slice(0, 20)}`, body: { answer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, nullSupport: p.nullSupport, negated: p.negated })), corroboration: { presentSources: presentSrcs.length, of: per.length, independentInstruments: instruments.length, instruments, singleInstrument, negatingSources: negSrcs.length }, contested, asserted }, of: ofAll }));
   if (asserted) q(() => P.weave(hp, { cell: 'REC·Pattern', kind: 'conv-say', addr: `say:${(question ?? '').slice(0, 20)}`, body: { answer: r.answer, sources: presentSrcs, spoken: true }, of: ofAll }));
   else q(() => P.weave(hp, { cell: 'REC·Pattern', kind: 'conv-rec', addr: `reopen:${(question ?? '').slice(0, 20)}`, body: { open: true, reason: contested ? 'contradiction' : negSrcs.length ? 'negated' : 'no_signal', presentSources: presentSrcs.length, answer: r.answer ?? null }, of: ofAll }));
 
-  return { asserted, contested, reopened: !asserted, answer: asserted ? r.answer : null, looseAnswer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, nullSupport: p.nullSupport, total: p.total, negated: p.negated, present: p.present })), presentSources: presentSrcs.length };
+  return { asserted, contested, reopened: !asserted, answer: asserted ? r.answer : null, looseAnswer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, nullSupport: p.nullSupport, total: p.total, negated: p.negated, present: p.present })), presentSources: presentSrcs.length, instruments, singleInstrument };
 }
 export default { pipeline };
