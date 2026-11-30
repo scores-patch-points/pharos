@@ -66,7 +66,50 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 const has = (bin) => { try { execFileSync('sh', ['-c', `command -v ${bin}`], { stdio: 'ignore' }); return true; } catch { return false; } };
 const gap = (name, why) => Object.assign(new Error(`${name}: ${why}`), { gap: name, why });
-export const available = () => ({ ocr: has('tesseract'), pdf: has('pdftotext'), audio: has('whisper-cli'), media: has('ffmpeg'), translate: 'ollama' });
+export const available = () => ({ ocr: has('tesseract'), pdf: has('pdftotext'), audio: has('whisper-cli'), media: has('ffmpeg'), translate: 'hyperlexicon' });
+
+// ── Translation by the HYPERLEXICON (not a model): walk each word's node over `link:translation`
+//    to its nodes in other languages (HyperlexiconBin@2, ~/hyperlexicon/v2 or HYPERLEXICON_BIN).
+//    Concept-level: where the store has no link for a word/language, that is a typed gap, never a guess.
+let __hl;
+export async function hyperlexiconStore() {
+  if (__hl !== undefined) return __hl;
+  const dir = process.env.HYPERLEXICON_BIN || process.env.HYPERLEXICON_DIR || (process.env.HOME + '/hyperlexicon/v2');
+  if (!fs.existsSync(dir)) { __hl = null; return null; }
+  try { const B = await import(new URL('../../../janus/native/organs/hyperlexicon/bin.mjs', import.meta.url).href); __hl = B.openHyperlexiconBin(dir); }
+  catch { __hl = null; }
+  return __hl;
+}
+const HL_LANGS = ['zh', 'cmn', 'ja', 'lzh', 'yue', 'nan', 'en'];
+const hlNames = (H, w, l) => H.answer({ op: 'names', surfaces: [w], lang: l })?.surfaces?.[w]?.written ?? [];
+const hlHas = (H, w) => HL_LANGS.some((l) => hlNames(H, w, l).length > 0);
+/** Segment unspaced Han/Kana runs by greedy longest-match against the store's own vocabulary (the store IS the dictionary). */
+function segmentStore(H, text) {
+  const out = [], re = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+|[^\s\p{P}\p{S}]+/gu;
+  let m; while ((m = re.exec(String(text ?? '')))) {
+    const run = m[0];
+    if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(run)) { out.push(run); continue; }
+    let i = 0; while (i < run.length) { let hit = null; for (let k = Math.min(run.length, i + 6); k > i; k--) { const s = run.slice(i, k); if (hlHas(H, s)) { hit = s; break; } } if (hit) { out.push(hit); i += hit.length; } else { out.push(run[i]); i += 1; } }
+  }
+  return out;
+}
+export async function hyperlexiconTranslate(text, { from = 'en', to = 'en' } = {}) {
+  const H = await hyperlexiconStore();
+  if (!H) return { gap: 'hyperlexicon-absent', why: 'no HyperlexiconBin@2 at HYPERLEXICON_BIN / ~/hyperlexicon/v2' };
+  const toks = segmentStore(H, text);
+  if (!toks.length) return { from, to, head: H.head, total: 0, covered: 0, gap: 'empty_text', rows: [] };
+  const rows = [];
+  for (const w of toks) {
+    const nodes = [];
+    for (const l of HL_LANGS) for (const r of hlNames(H, w, l)) if (r.kind === 'lemma') nodes.push({ node: r.node, lang: l });
+    const translations = [];
+    for (const { node } of nodes) for (const l of H.answer({ op: 'relations', id: node })?.links ?? []) if (l.kind === 'link:translation' && (!to || l.lang === to)) translations.push({ node: l.to, lang: l.lang });
+    rows.push({ word: w, nodes, translations });
+  }
+  const covered = rows.filter((r) => r.nodes.length).length;   // words the store knows (a node), regardless of link direction
+  return { from, to, head: H.head, total: toks.length, covered, gap: covered ? null : 'no_words_in_store', rows };
+}
+
 
 export function ocrFile(file) { if (!has('tesseract')) throw gap('no_ocr_medium', 'tesseract not installed'); return execFileSync('tesseract', [file, 'stdout'], { encoding: 'utf8' }); }
 export function pdfFile(file) { if (!has('pdftotext')) throw gap('no_pdf_medium', 'pdftotext not installed'); return execFileSync('pdftotext', [file, '-'], { encoding: 'utf8' }); }
@@ -77,11 +120,6 @@ export async function audioFile(file) {
   if (!model) throw gap('no_asr_model', 'set WHISPER_MODEL to a ggml whisper model');
   try { const out = execFileSync('whisper-cli', ['-m', model, '-f', file, '-nt'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); if (out && out.trim()) return out.trim(); } catch { /* fall through */ }
   const f = file.replace(/\.[^.]+$/, '') + '.txt'; try { return fs.readFileSync(f, 'utf8'); } catch { throw gap('asr_empty', file); }
-}
-export async function translateText(text, model = process.env.FOLD_TRANSLATE_MODEL || 'gemma2:2b') {
-  const r = await fetch((process.env.OLLAMA_URL || 'http://localhost:11434') + '/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, prompt: `Translate the following into English. Output only the translation, no notes:\n\n${text}`, stream: false }) });
-  if (!r.ok) throw gap('no_translator', `ollama ${r.status}`);
-  const j = await r.json(); const t = (j.response ?? '').trim(); if (!t) throw gap('translate_empty', text.slice(0, 40)); return t;
 }
 /** materialize({path, kind}) -> { text, sense, model? } — a media source becomes text through
  *  its instrument; an absent tool is a TYPED GAP, never a silent skip. */

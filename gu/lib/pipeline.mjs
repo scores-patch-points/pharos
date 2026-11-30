@@ -6,11 +6,12 @@ import * as P from '../../lib/pharos.mjs';
 import { edgesFromRead } from './read-edges.mjs';
 import { swarm } from './swarm.mjs';
 import { research } from './research.mjs';
-import { materialize, scriptOf, translateText, oracle } from './senses.mjs';
+import { materialize, scriptOf, hyperlexiconTranslate, oracle } from './senses.mjs';
 const RD = new URL('../../../Zenodotus/native/reading.js', import.meta.url);
 const EOT = new URL('../../../Zenodotus/native/kernel/eot-rich.js', import.meta.url);
 const RF = new URL('../../../janus/native/organs/reasoning-flow.js', import.meta.url);
 const PEN = new URL('../../../penelope/organs/converse.mjs', import.meta.url);
+const langForScript = (s) => ({ Han: 'cmn', Kana: 'ja', Hangul: 'ko', Arabic: 'ar', Hebrew: 'he', Cyrillic: 'ru', Greek: 'el', Devanagari: 'hi', Thai: 'th' }[s] ?? 'en');
 const KINDS = { 'sense': 'EVA·Figure', 'relation': 'CON·Figure', 'reading-cue': 'SYN·Figure', 'reading': 'SYN·Pattern', 'eye': 'EVA·Figure', 'verdict': 'EVA·Figure', 'conv-say': 'REC·Pattern', 'conv-rec': 'REC·Pattern' };
 const q = (fn) => { try { return fn(); } catch { return null; } };
 
@@ -41,8 +42,25 @@ export async function pipeline({ dir, text, sources, question, assertion, from, 
     // TIER 3 intake: media -> OCR/ASR/PDF; a non-Latin source -> translate. Typed gap if the tool is absent.
     let srcText = src.text, senseUsed = 'text';
     if (!srcText && src.path) { const mz = await materialize(src); if (mz.gap) { q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'sense', addr: `sense:${name}`, body: mz })); per.push({ name, edges: [], support: 0, nullSupport: 0, total: 0, negated: false, hypothetical: false, ofRead: [], present: false, attesting: [], gap: mz.gap }); continue; } srcText = mz.text; senseUsed = mz.sense; }
-    if (srcText && scriptOf(srcText) !== 'Latin') { try { srcText = await translateText(srcText); senseUsed = 'translation'; } catch (e) { q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'sense', addr: `sense:${name}`, body: { gap: e.gap ?? 'translate_failed', why: e.why ?? String(e) } })); } }
-    const w = await readDocument(String(srcText ?? ''), { language: 'en', rows: true, minCharacters: 1 });
+    let readLang = 'en';
+    const scriptName = srcText ? scriptOf(srcText) : 'Latin';
+    if (srcText && scriptName !== 'Latin') {
+      const lang = langForScript(scriptOf(srcText));
+      const hl = await hyperlexiconTranslate(srcText, { from: lang, to: 'en' });   // translation over link:translation, never a model
+      q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'sense', addr: `sense:${name}`, body: { sense: 'translation', via: 'hyperlexicon:link:translation', from: lang, head: hl.head ?? null, covered: hl.covered ?? 0, total: hl.total ?? 0, gap: hl.gap ?? null } }));
+      readLang = lang;   // read the source in its own tongue; an unprimed language is a typed gap, not an English guess
+    }
+    if (srcText && scriptName === 'Han') {
+      const { readClassicalChinese } = await import(new URL('../../../Zenodotus/native/adapters/text/classical-chinese-reader.mjs', import.meta.url).href);
+      const cr = readClassicalChinese(srcText);
+      q(() => P.weave(hp, { cell: 'SYN·Pattern', kind: 'reading', addr: `zh:${name}`, body: { reader: 'classical-chinese', segmenter: 'char', sentences: cr.sentences.length, marks: cr.marks, gaps: cr.gaps } }));
+      q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'sense', addr: `sense:${name}`, body: { sense: 'reading', reader: 'classical-chinese', segmenter: 'char', source: name } }));
+      per.push({ name, edges: [], support: 0, nullSupport: 0, total: 0, negated: false, hypothetical: false, ofRead: [], present: false, attesting: [], gap: null });
+      continue;
+    }
+    let w;
+    try { w = await readDocument(String(srcText ?? ''), { language: readLang, rows: true, minCharacters: 1 }); }
+    catch (e) { const g = { gap: 'reader_no_language', language: readLang, why: String(e.message ?? e).slice(0, 200) }; q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'sense', addr: `sense:${name}`, body: g })); per.push({ name, edges: [], support: 0, nullSupport: 0, total: 0, negated: false, hypothetical: false, ofRead: [], present: false, attesting: [], gap: g.gap }); continue; }
     q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'sense', addr: `sense:${name}`, body: { sense: senseUsed, source: name } }));
     const readQ = q(() => P.weave(hk, { cell: 'INS·Figure', kind: 'read', addr: dAddr, body: { source: name, sentences: (w.sentences ?? []).length }, of: [] }));
     const ofRead = readQ?.id ? [readQ.id] : [];
