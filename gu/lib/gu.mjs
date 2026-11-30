@@ -1,7 +1,7 @@
 // gu/lib/gu.mjs: gǔ (鼓, the drum that carries a signal across a distance). The least pharos needs to ENCOUNTER a document, REASON over
 import { runResearch } from './research-run.mjs';
 import { retrieve } from './web.mjs';
-import { knownEntity } from './research.mjs';
+import { knownEntity, induceConcepts } from './research.mjs';
 import { edgesFromRead } from './read-edges.mjs';
 // what it read and GENERATE an answer, holding none of the readers' code.
 //
@@ -180,6 +180,31 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
       const edges = edgesFromRead(w);
       const start = from ?? knownEntity(question);
       return runResearch({ dir: h.dir, question: { qid, text: question, verb, from: start, source: 'web', cites: pages.map((p) => `wikipedia:${p.title}`) }, evidence: edges });
+    },
+    /** ingest({ text, source }) -> READ the whole thing ONCE: read through the codec,
+     *  extract typed facts + kinds, and WEAVE them to the log. Query later, no re-read. */
+    async ingest({ text, source = null } = {}) {
+      const w = await readDocument(String(text ?? ''), { language: 'en', rows: true, minCharacters: 1 });
+      const edges = edgesFromRead(w);
+      try { P.weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: 'kind:fact', body: { name: 'fact', cell: 'CON·Figure' } }); } catch { /* exists */ }
+      let facts = 0;
+      for (const e of edges) {
+        try { P.weave(h, { cell: 'CON·Figure', kind: 'fact', addr: `fact:${e.rel}:${e.s}:${e.o}`, body: { s: e.s, rel: e.rel, o: e.o, source }, basis: { from: source } }); facts++; } catch { /* dedup */ }
+      }
+      const concepts = induceConcepts(edges);
+      for (const c of concepts) {
+        try { P.weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: `kind:${c.kind}`, body: { name: c.kind, cell: 'INS·Pattern' } }); } catch { /* exists */ }
+        try { P.weave(h, { cell: 'INS·Pattern', kind: c.kind, addr: `concept:${c.kind}`, body: { kind: c.kind, members: c.members, basis: c.basis } }); } catch { /* exists */ }
+      }
+      return { edges: edges.length, facts, concepts: concepts.length };
+    },
+    /** query({ question, verb, from }) -> answer over WHAT IS IN THE LOG. Folds the
+     *  ingested facts + concepts and runs the join/converge. No reading. */
+    async query({ question, verb = null, from = null } = {}) {
+      const entries = P.fold(h).entries;
+      const edges = entries.filter((e) => e.kind === 'fact').map((e) => ({ s: e.body.s, rel: e.body.rel, o: e.body.o }));
+      const concepts = entries.filter((e) => e.cell === 'INS·Pattern').map((e) => ({ kind: e.kind, members: e.body?.members ?? [] }));
+      return runResearch({ dir: h.dir, question: { qid: null, text: question, verb, from: from ?? knownEntity(question), source: 'query' }, evidence: edges, concepts });
     },
   };
 }
