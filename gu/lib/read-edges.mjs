@@ -49,3 +49,56 @@ export function edgesFromRead(w) {
   return out;
 }
 export default { edgesFromRead };
+
+// ── richer facts: verbal + nominal (possessive) + temporal attributes ──────────
+// Still the codec's rows. A fact is { s, rel, o, type } where type is
+// relation | attribute | time. Values are kept as normalized surfaces.
+const YEAR = /^(1[0-9]{3}|20[0-9]{2})$/;
+
+export function factsFromRead(w) {
+  const facts = []; let prevSubj = null;
+  for (const p of (w.parse ?? [])) {
+    const rows = p.rows ?? []; if (!rows.length) continue;
+    const root = rows.find((r) => r.deprel === "root"); if (!root) continue;
+    const kids = (id) => rows.filter((r) => r.head === id);
+    const kid = (deps) => kids(root.id).find((r) => deps.includes(r.deprel)) ?? null;
+    const resolve = (row) => (/PRON/.test(row.upos) && prevSubj) ? prevSubj : np(rows, row.id);
+    const subjRow = kid(["nsubj", "nsubj:pass"]);
+    const subjFace = subjRow ? resolve(subjRow) : null;
+
+    // verbal relation
+    if (/VERB/.test(root.upos) && !/AUX/.test(root.upos)) {
+      const verb = root.lemma;
+      const direct = kids(root.id).filter((r) => ["obj", "iobj", "xcomp", "ccomp"].includes(r.deprel));
+      const obls = kids(root.id).filter((r) => r.deprel === "obl");
+      const pool = direct.length ? direct : obls;
+      const objRow = pool.find((r) => hasPropn(rows, r.id)) ?? pool[0] ?? null;
+      if (objRow && subjFace) {
+        let prep = null; if (!direct.length) { const pc = kids(objRow.id).find((r) => r.deprel === "case"); if (pc) prep = pc.lemma; }
+        const o = np(rows, objRow.id);
+        if (o && o.toLowerCase() !== subjFace.toLowerCase()) facts.push({ s: subjFace.toLowerCase(), rel: (verb + (prep ? "_" + prep : "")).toLowerCase(), o: o.toLowerCase(), type: "relation" });
+      }
+    } else if (subjFace) {
+      const o = np(rows, root.id);
+      if (o && o.toLowerCase() !== subjFace.toLowerCase()) facts.push({ s: subjFace.toLowerCase(), rel: "be", o: o.toLowerCase(), type: "relation" });
+    }
+
+    // nominal: possessive ("her/Charlotte's novel X" -> (possessor, have_<headNoun>, X))
+    for (const r of rows) {
+      if (!(r.deprel === "nmod:poss" || r.deprel === "poss")) continue;
+      const poss = resolve(r);
+      const headRow = rows.find((x) => x.id === r.head);
+      if (!poss || !headRow) continue;
+      const possessed = np(rows, headRow.id);   // the full possessed NP ("Jane Eyre")
+      const inSub = rows.filter((x) => subtree(rows, headRow.id).has(x.id));
+      const relNoun = (inSub.find((x) => x.upos === "NOUN") ?? headRow).lemma;   // "novel", not "Eyre"
+      if (possessed && possessed.toLowerCase() !== poss.toLowerCase()) facts.push({ s: poss.toLowerCase(), rel: "have_" + relNoun.toLowerCase(), o: possessed.toLowerCase(), type: "relation" });
+    }
+
+    // temporal attribute: a year attached in the clause -> (subject, in, YYYY)
+    for (const r of rows) if (YEAR.test(r.form) && subjFace) facts.push({ s: subjFace.toLowerCase(), rel: "in", o: r.form, type: "time" });
+    if (subjFace) prevSubj = subjFace;
+  }
+  const seen = new Set();
+  return facts.filter((f) => { const k = f.s + "|" + f.rel + "|" + f.o; if (seen.has(k)) return false; seen.add(k); return true; });
+}

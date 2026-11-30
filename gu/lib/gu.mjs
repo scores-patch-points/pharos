@@ -2,7 +2,7 @@
 import { runResearch } from './research-run.mjs';
 import { retrieve } from './web.mjs';
 import { knownEntity, induceConcepts } from './research.mjs';
-import { edgesFromRead } from './read-edges.mjs';
+import { edgesFromRead, factsFromRead } from './read-edges.mjs';
 // what it read and GENERATE an answer, holding none of the readers' code.
 //
 //   THE PIPELINE (English, default): penelope organs/converse.mjs: READ (khora readDocument) -> HEAR (statements become premises) -> DEF (the asker's declared relation) -> SYN (the derivation floor
@@ -185,18 +185,18 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
      *  extract typed facts + kinds, and WEAVE them to the log. Query later, no re-read. */
     async ingest({ text, source = null } = {}) {
       const w = await readDocument(String(text ?? ''), { language: 'en', rows: true, minCharacters: 1 });
-      const edges = edgesFromRead(w);
+      const facts = factsFromRead(w);
       try { P.weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: 'kind:fact', body: { name: 'fact', cell: 'CON·Figure' } }); } catch { /* exists */ }
-      let facts = 0;
-      for (const e of edges) {
-        try { P.weave(h, { cell: 'CON·Figure', kind: 'fact', addr: `fact:${e.rel}:${e.s}:${e.o}`, body: { s: e.s, rel: e.rel, o: e.o, source }, basis: { from: source } }); facts++; } catch { /* dedup */ }
+      let woven = 0;
+      for (const f of facts) {
+        try { P.weave(h, { cell: 'CON·Figure', kind: 'fact', addr: `fact:${f.rel}:${f.s}:${f.o}`, body: { s: f.s, rel: f.rel, o: f.o, type: f.type, source }, basis: { from: source } }); woven++; } catch { /* dedup */ }
       }
-      const concepts = induceConcepts(edges);
+      const concepts = induceConcepts(facts.map((f) => ({ s: f.s, rel: f.rel, o: f.o })));
       for (const c of concepts) {
         try { P.weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: `kind:${c.kind}`, body: { name: c.kind, cell: 'INS·Pattern' } }); } catch { /* exists */ }
         try { P.weave(h, { cell: 'INS·Pattern', kind: c.kind, addr: `concept:${c.kind}`, body: { kind: c.kind, members: c.members, basis: c.basis } }); } catch { /* exists */ }
       }
-      return { edges: edges.length, facts, concepts: concepts.length };
+      return { facts: woven, relations: facts.filter((f) => f.type === 'relation').length, times: facts.filter((f) => f.type === 'time').length, concepts: concepts.length };
     },
     /** query({ question, verb, from }) -> answer over WHAT IS IN THE LOG. Folds the
      *  ingested facts + concepts and runs the join/converge. No reading. */
