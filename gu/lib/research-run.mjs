@@ -10,6 +10,7 @@
 // shows the reasoner thinking; the spoken answer waits for the caller.
 import { open, weave } from '../../lib/pharos.mjs';
 import { research, memberOf, normNode, induceConcepts } from './research.mjs';
+import { relationFamily } from './read-edges.mjs';
 
 const quiet = (fn) => { try { return fn(); } catch { return null; } };
 
@@ -37,7 +38,7 @@ export function runResearch({ dir, writer = 'penelope-research', question, evide
 
   // 3. SYN join + EVA cost, converge (concept-typed if a kind was asked)
   const kindWanted = question?.kind ? normNode(question.kind)
-    : question?.verb ? `${normNode(question.verb)}-subject`
+    : question?.verb ? `${normNode(relationFamily(question.verb))}-subject`
     : null;
   const answerIf = kindWanted ? (node) => memberOf(all, kindWanted)(node) : question?.answerIf;
   const r = research(evidence, { from: question?.from, answerIf, maxHops: question?.maxHops ?? 6 });
