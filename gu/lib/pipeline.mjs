@@ -54,7 +54,16 @@ export async function pipeline({ dir, text, sources, question, assertion, from, 
     for (const e of edges) q(() => P.weave(hj, { cell: 'CON·Figure', kind: 'relation', addr: `${dAddr}:rel:${e.rel}:${e.s}:${e.o}`, body: { s: e.s, rel: e.rel, o: e.o, source: name }, of: ofRead }));
     const sw = await swarm(assertion, w);
     for (const eye of sw.eyes) q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'eye', addr: `${dAddr}:eye:${eye.name}`, body: { eye: eye.name, has: eye.has, score: eye.score ?? null, nullMax: eye.nullMax ?? null, source: name }, of: ofRead }));
-    per.push({ name, edges, support: sw.support, total: sw.total, negated, hypothetical, ofRead, present: sw.support >= 1 && !negated && !hypothetical });
+    // NULL, measured on the same read: the control assertion (relation/object swapped) — the
+    // eyes must not attest IT. Real support must BEAT this null; no hand-set count of sources.
+    const rels = [...new Set(edges.map((e) => e.rel))], objs = [...new Set(edges.map((e) => e.o))];
+    const decoys = [];
+    const altRel = rels.find((r) => r !== assertion?.rel); if (altRel) decoys.push({ ...assertion, rel: altRel });
+    const altObj = objs.find((o) => o !== assertion?.o); if (altObj) decoys.push({ ...assertion, o: altObj });
+    let nullSupport = 0;
+    for (const d of decoys) { const sd = await swarm(d, w); nullSupport = Math.max(nullSupport, sd.support); }
+    const present = sw.support > nullSupport && !negated && !hypothetical;   // beats its own null
+    per.push({ name, edges, support: sw.support, nullSupport, total: sw.total, negated, hypothetical, ofRead, present });
   }
 
   // the join over ALL sources' facts, typed by the asked kind/verb
@@ -67,12 +76,12 @@ export async function pipeline({ dir, text, sources, question, assertion, from, 
   const presentSrcs = per.filter((p) => p.present).map((p) => p.name);
   const negSrcs = per.filter((p) => p.negated).map((p) => p.name);
   const contested = presentSrcs.length > 0 && negSrcs.length > 0;
-  const asserted = !contested && presentSrcs.length >= 2;                 // must survive across >=2 sources
+  const asserted = !contested && presentSrcs.length >= 1;                 // beats the measured null; count disclosed, not gated
   const ofAll = per.flatMap((p) => p.ofRead);
-  q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'verdict', addr: `verdict:${(question ?? '').slice(0, 20)}`, body: { answer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, negated: p.negated })), presentSources: presentSrcs.length, negatingSources: negSrcs.length, contested, asserted }, of: ofAll }));
+  q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'verdict', addr: `verdict:${(question ?? '').slice(0, 20)}`, body: { answer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, nullSupport: p.nullSupport, negated: p.negated })), corroboration: { presentSources: presentSrcs.length, of: per.length, negatingSources: negSrcs.length }, contested, asserted }, of: ofAll }));
   if (asserted) q(() => P.weave(hp, { cell: 'REC·Pattern', kind: 'conv-say', addr: `say:${(question ?? '').slice(0, 20)}`, body: { answer: r.answer, sources: presentSrcs, spoken: true }, of: ofAll }));
-  else q(() => P.weave(hp, { cell: 'REC·Pattern', kind: 'conv-rec', addr: `reopen:${(question ?? '').slice(0, 20)}`, body: { open: true, reason: contested ? 'contradiction' : negSrcs.length ? 'negated' : presentSrcs.length === 1 ? 'single_source' : 'insufficient', presentSources: presentSrcs.length, answer: r.answer ?? null }, of: ofAll }));
+  else q(() => P.weave(hp, { cell: 'REC·Pattern', kind: 'conv-rec', addr: `reopen:${(question ?? '').slice(0, 20)}`, body: { open: true, reason: contested ? 'contradiction' : negSrcs.length ? 'negated' : 'no_signal', presentSources: presentSrcs.length, answer: r.answer ?? null }, of: ofAll }));
 
-  return { asserted, contested, reopened: !asserted, answer: asserted ? r.answer : null, looseAnswer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, total: p.total, negated: p.negated, present: p.present })), presentSources: presentSrcs.length };
+  return { asserted, contested, reopened: !asserted, answer: asserted ? r.answer : null, looseAnswer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, nullSupport: p.nullSupport, total: p.total, negated: p.negated, present: p.present })), presentSources: presentSrcs.length };
 }
 export default { pipeline };
