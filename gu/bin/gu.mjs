@@ -37,7 +37,13 @@ try {
     const r = await gu.derive({ sentences, relation: flag('--relation'), giver: flag('--giver') });
     out({ said: r.said.map((s) => s.text), refused: r.refused.map((x) => ({ type: x.type, why: x.why })) });
     process.exit(0);
-  } else { console.error('usage: gu where | pin | chat <file> [-q "..."] | derive <file> --relation <lemma> [--giver <who>]   (--log <dir>, --allow-drift)'); process.exit(2); }
+  } else if (cmd === 'research' && argv[1]) {
+    const gu = await open(); const text = fs.readFileSync(argv[1], 'utf8');
+    const q = (flags('-q')[0]) ?? null;
+    const r = await gu.research({ text, question: { text: q, qid: flag('--qid') ?? null, source: 'cli' }, verb: flag('--verb'), from: flag('--from') });
+    out({ answer: r.answer, cost: r.cost, converged: r.converged, contested: !!r.contested, ties: r.ties, path: (r.path ?? []).map((s) => `${s.from} ${s.dir}${s.rel}${s.dir} ${s.to}`) });
+    process.exit(0);
+  } else { console.error('usage: gu where | pin | chat <file> [-q "..."] | research <file> -q "..." [--verb v] [--from e] | derive <file> --relation <lemma> [--giver <who>]   (--log <dir>, --allow-drift)'); process.exit(2); }
 } catch (e) {
   if (e instanceof GuGap) { console.error(JSON.stringify({ error: { code: e.code, message: e.why } })); process.exit(1); }
   throw e;

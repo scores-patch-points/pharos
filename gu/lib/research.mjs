@@ -74,12 +74,39 @@ export function research(edges, { from, answerIf, maxHops = 6 } = {}) {
 //    only by a verb edge. A concept is { kind, members:[...] } — the INS·Pattern
 //    "admit" of the material. ───────────────────────────────────────────────
 export const normNode = norm;
-/** memberOf(concepts, kind) -> (node) => bool. A candidate is an answer of KIND if
- *  it is a member of that INS·Pattern concept. */
+/** memberOf(concepts, kind) -> (node) => bool. A candidate is an answer of KIND if it
+ *  is a member of that INS·Pattern concept. For a role-kind (`<verb>-subject`), the
+ *  verb matches by STEM, so an edge label "manages" answers a question verb "manage". */
 export function memberOf(concepts, kind) {
-  const want = norm(kind), set = new Set();
-  for (const c of concepts ?? []) if (norm(c.kind) === want) for (const m of c.members ?? []) set.add(norm(m));
+  const want = norm(kind);
+  const parse = (k) => { const m = /^(.*)-(subject|object)$/.exec(norm(k)); return m ? { verb: m[1], role: m[2] } : null; };
+  const w = parse(want);
+  const stem = (v) => v.replace(/(?:es|s|ed|ing)$/, "");
+  const set = new Set();
+  for (const c of concepts ?? []) {
+    const k = parse(c.kind);
+    const match = w
+      ? (k ? k.role === w.role && (k.verb === w.verb || k.verb.startsWith(w.verb) || w.verb.startsWith(k.verb) || stem(k.verb) === stem(w.verb)) : false)
+      : norm(c.kind) === want;
+    if (match) for (const m of c.members ?? []) set.add(norm(m));
+  }
   return (node) => set.has(norm(node));
 }
 
-export default { buildGraph, compose, research, normNode, memberOf };
+export default { buildGraph, compose, research, normNode, memberOf, induceConcepts };
+
+// ── INS·Pattern induction: a kind is EARNED from the material's own roles. ──
+/** induceConcepts(edges) -> [{ kind, members, basis }]. For each relation, the set
+ *  of its subjects is the kind `<rel>-subject` and its objects `<rel>-object`:
+ *  exactly "instantiate the kind's members from the material" (INS·Pattern admit). */
+export function induceConcepts(edges = []) {
+  const byRel = new Map();
+  const slot = (r) => { if (!byRel.has(r)) byRel.set(r, { subj: new Set(), obj: new Set() }); return byRel.get(r); };
+  for (const e of edges) { const r = norm(e.rel), s = norm(e.s), o = norm(e.o); if (!r || !s || !o) continue; const x = slot(r); x.subj.add(s); x.obj.add(o); }
+  const out = [];
+  for (const [r, { subj, obj }] of byRel) {
+    out.push({ kind: `${r}-subject`, members: [...subj], basis: `subject of ${r}` });
+    out.push({ kind: `${r}-object`, members: [...obj], basis: `object of ${r}` });
+  }
+  return out;
+}

@@ -9,19 +9,20 @@
 // Nothing here speaks. Every step is a weave `of:` the question, so the pharos UI
 // shows the reasoner thinking; the spoken answer waits for the caller.
 import { open, weave } from '../../lib/pharos.mjs';
-import { research, memberOf, normNode } from './research.mjs';
+import { research, memberOf, normNode, induceConcepts } from './research.mjs';
 
 const quiet = (fn) => { try { return fn(); } catch { return null; } };
 
 export function runResearch({ dir, writer = 'penelope-research', question, evidence = [], concepts = [] } = {}) {
   const h = open('research', { dir, writer });
+  const all = concepts.length ? concepts : induceConcepts(evidence);
   const qid = question?.qid ?? null;
   const qaddr = qid != null ? `q:${qid}` : `q:${Date.now()}`;
 
   // kinds (idempotent)
   quiet(() => weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: 'kind:question', body: { name: 'question', cell: 'NUL·Ground' } }));
   quiet(() => weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: 'kind:thought-rule', body: { name: 'thought-rule', cell: 'REC·Pattern' } }));
-  for (const c of concepts) quiet(() => weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: `kind:${normNode(c.kind)}`, body: { name: normNode(c.kind), cell: 'INS·Pattern' } }));
+  for (const c of all) quiet(() => weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: `kind:${normNode(c.kind)}`, body: { name: normNode(c.kind), cell: 'INS·Pattern' } }));
 
   // 1. the question on the log
   const qEntry = quiet(() => weave(h, { cell: 'NUL·Ground', kind: 'question', addr: qaddr, body: { lang: question?.lang ?? 'en', q: question?.text ?? null, qid, source: question?.source ?? null } }));
@@ -29,15 +30,16 @@ export function runResearch({ dir, writer = 'penelope-research', question, evide
 
   // 2. INS·Pattern: admit concepts
   const wovenConcepts = [];
-  for (const c of concepts) {
+  for (const c of all) {
     const e = quiet(() => weave(h, { cell: 'INS·Pattern', kind: normNode(c.kind), addr: `concept:${normNode(c.kind)}`, body: { kind: c.kind, members: (c.members ?? []).map(normNode), basis: c.basis ?? null }, of }));
     if (e) wovenConcepts.push(e);
   }
 
   // 3. SYN join + EVA cost, converge (concept-typed if a kind was asked)
-  const answerIf = question?.kind && concepts.length
-    ? (node) => memberOf(concepts, question.kind)(node)
-    : question?.answerIf;
+  const kindWanted = question?.kind ? normNode(question.kind)
+    : question?.verb ? `${normNode(question.verb)}-subject`
+    : null;
+  const answerIf = kindWanted ? (node) => memberOf(all, kindWanted)(node) : question?.answerIf;
   const r = research(evidence, { from: question?.from, answerIf, maxHops: question?.maxHops ?? 6 });
 
   // 4. REC·Pattern: author the thought (auditable, NOT spoken)

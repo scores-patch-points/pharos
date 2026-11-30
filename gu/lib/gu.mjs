@@ -1,4 +1,5 @@
 // gu/lib/gu.mjs: gǔ (鼓, the drum that carries a signal across a distance). The least pharos needs to ENCOUNTER a document, REASON over
+import { runResearch } from './research-run.mjs';
 // what it read and GENERATE an answer, holding none of the readers' code.
 //
 //   THE PIPELINE (English, default): penelope organs/converse.mjs: READ (khora readDocument) -> HEAR (statements become premises) -> DEF (the asker's declared relation) -> SYN (the derivation floor
@@ -78,7 +79,7 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
   const k = st.pins.Zenodotus.home, pe = st.pins.penelope.home;   // the reader/codecs live in Zenodotus
   const { makeThread } = await R.importFrom(k, 'native/chat/thread.mjs');
   const { ingestDocument, askFramed } = await R.importFrom(k, 'native/chat/ingest.mjs');
-  const { readerFor } = await R.importFrom(k, 'native/reading.js');
+  const { readerFor, readDocument } = await R.importFrom(k, 'native/reading.js');
   const { makeLangThread } = await R.importFrom(k, 'native/chat/thread-lang.mjs');
   const { openConversation } = await R.importFrom(pe, 'organs/converse.mjs');   // penelope's whole spine in one door: read (khora), relate (the derivation floor), DEF, EVA, REC, SAY
   const thread = await makeThread({ hl: 'http://127.0.0.1:1', know: null, codeRouter: null });   // no hyperlexicon service, no code router: the typed gaps stay typed
@@ -157,6 +158,14 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
       const r = await deriveSay({ sentences, relation, giver, shape });
       weave('gu-derived', { relation, giver, said: r.said.length, refused: r.refused.map((x) => x.type), sentences: sentences.map(hash) });
       return r;
+    },
+    /** research({ text, question, verb, from }) -> the compose<->integrate answer, woven.
+     *  Reads the text to fact edges, INDUCES concepts (INS·Pattern), joins+converges
+     *  (SYN/EVA), and AUTHORS the thought (REC·Pattern) `of:` the question. Auditable, not spoken. */
+    async research({ text, question = {}, verb = null, from = null, concepts = [] } = {}) {
+      const w = await readDocument(String(text ?? ''), { language: 'en', rows: true, minCharacters: 1 });
+      const edges = (w.edges ?? []).map((e) => ({ s: e.end1Face ?? e.end1, rel: e.label, o: e.end2Face ?? e.end2 }));
+      return runResearch({ dir: h.dir, question: { qid: question.qid ?? null, text: question.text ?? null, verb, from, source: question.source ?? 'research' }, evidence: edges, concepts });
     },
   };
 }
