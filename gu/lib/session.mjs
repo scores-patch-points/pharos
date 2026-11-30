@@ -11,7 +11,7 @@ import { edgesFromRead } from './read-edges.mjs';
 const RD = new URL('../../../Zenodotus/native/reading.js', import.meta.url);
 const PEN = new URL('../../../penelope/organs/session.mjs', import.meta.url);
 
-const KINDS = { 'question': 'INS·Figure', 'search': 'SYN·Figure', 'clue': 'EVA·Figure', 'gap': 'EVA·Figure', 'fact': 'CON·Figure', 'candidate': 'REC·Pattern', 'verdict': 'REC·Pattern' };
+const KINDS = { 'question': 'INS·Figure', 'search': 'SYN·Figure', 'clue': 'EVA·Figure', 'gap': 'EVA·Figure', 'fact': 'CON·Figure', 'candidate': 'REC·Pattern', 'falsify': 'EVA·Figure', 'verdict': 'REC·Pattern' };
 
 export async function openSession({ dir, writer = 'session', cap = 3500, minSupport = 2 } = {}) {
   const { makeSession } = await import(PEN.href);
@@ -45,6 +45,21 @@ export async function openSession({ dir, writer = 'session', cap = 3500, minSupp
       st.turns.push({ text, pages: pages.map((p) => p.title), facts: facts.length, added });
       weave('clue', { turn, clue: text, pages: pages.map((p) => p.title), facts: facts.length });
       return { turn, pages, facts, candidates: judge.candidates() };
+    },
+    /** verify({limit}): for each survivor, fetch evidence and let Penelope try to refute it — a
+     *  refutation counts only if scoped (Penelope controls its own falsification). */
+    async verify({ limit = 2 } = {}) {
+      const out = []; const cands = judge.candidates();
+      for (const sv of judge.survivors().slice(0, limit)) {
+        const c = cands.find((x) => x.name === sv.name); const rel = c?.exemplar?.rel;
+        const query = [sv.name, rel].filter(Boolean).join(' ');
+        let pages = []; try { pages = await retrieve(query, { limit: 2 }); } catch (e) { weave('gap', { clue: query, gap: 'verify_search: ' + e.message }); }
+        const text = pages.map((p) => `${p.title}\n${p.text}`).join('\n').slice(0, cap);
+        const res = judge.falsify(sv.name, text);
+        weave('falsify', { name: sv.name, query, refuted: !!res.refuted, scoped: res.scoped ?? null, why: res.why ?? null });
+        out.push({ name: sv.name, query, ...res });
+      }
+      return out;
     },
     refute(name, why) { const c = judge.refute(name, why); weave('candidate', { refuted: name, why }); return c; },
     candidates() { return judge.candidates(); },

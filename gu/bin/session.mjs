@@ -28,6 +28,8 @@ for (const t of turns) {
   console.log(`turn ${r.turn}: "${t.slice(0, 64)}"`);
   console.log(`    read: ${r.pages.map((p) => `${p.source}:${p.title}`).join(' | ') || '(no pages)'}  ·  facts ${r.facts.length}  ·  candidates ${r.candidates.length}`);
 }
+const falsified = await s.verify().catch(() => []);
+for (const x of falsified) console.log(`  falsify: ${x.name} -> ${x.refuted ? 'REFUTED' : 'unfalsified'} (${x.why})`);
 const v = s.verdict();
 console.log(`\nanswer: ${v.answer ?? `(none — ${v.why})`}`);
 console.log('survivors:', v.survivors.map((x) => `${x.name}(${x.support})`).join(', ') || '(none)');
