@@ -9,6 +9,7 @@ import { research } from './research.mjs';
 const RD = new URL('../../../Zenodotus/native/reading.js', import.meta.url);
 const EOT = new URL('../../../Zenodotus/native/kernel/eot-rich.js', import.meta.url);
 const RF = new URL('../../../janus/native/organs/reasoning-flow.js', import.meta.url);
+const PEN = new URL('../../../penelope/organs/converse.mjs', import.meta.url);
 const KINDS = { 'relation': 'CON·Figure', 'reading-cue': 'SYN·Figure', 'reading': 'SYN·Pattern', 'eye': 'EVA·Figure', 'verdict': 'EVA·Figure', 'conv-say': 'REC·Pattern', 'conv-rec': 'REC·Pattern' };
 const q = (fn) => { try { return fn(); } catch { return null; } };
 
@@ -72,19 +73,24 @@ export async function pipeline({ dir, text, sources, question, assertion, from, 
   const kw = kind ? String(kind).toLowerCase() : null, vw = verb ? String(verb).toLowerCase() : null;
   const answerIf = (node) => (kw && allEdges.some((e) => e.s === node && e.rel === 'be' && e.o === kw)) || (vw && allEdges.some((e) => e.s === node && e.rel === vw)) || (!kw && !vw);
   const r = research(allEdges, { from: from ?? assertion?.s, answerIf });
+  // PENELOPE JUDGES: does the record (the ingested facts) state the assertion? EVA via her judge.
+  const { judge } = await import(PEN.href);
+  const live = new Map(allEdges.map((f) => [`${f.s}|${f.rel}|${f.o}`, true]));
+  const pen = assertion?.s ? judge({ form: 'polar', s: String(assertion.s).toLowerCase(), lemma: String(assertion.rel ?? '').toLowerCase(), o: String(assertion.o ?? '').toLowerCase() }, { live, products: new Map(), denied: new Map(), premises: new Map() }) : { verdict: 'none', grounds: [] };
+  const penStated = pen.verdict === 'stated' || pen.verdict === 'follows' || pen.verdict === 'both';
 
   // multi-source decision (penelope)
   const presentSrcs = per.filter((p) => p.present).map((p) => p.name);
   const negSrcs = per.filter((p) => p.negated).map((p) => p.name);
   const contested = presentSrcs.length > 0 && negSrcs.length > 0;
-  const asserted = !contested && presentSrcs.length >= 1;                 // beats the measured null; count disclosed, not gated
+  const asserted = !contested && presentSrcs.length >= 1 && penStated;     // beats the null AND penelope's judge states it
   const instruments = [...new Set(per.flatMap((p) => p.attesting ?? []))];   // independent INSTRUMENTS, not just sources
   const singleInstrument = instruments.length <= 1 && presentSrcs.length > 0;
   const ofAll = per.flatMap((p) => p.ofRead);
-  q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'verdict', addr: `verdict:${(question ?? '').slice(0, 20)}`, body: { answer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, nullSupport: p.nullSupport, negated: p.negated })), corroboration: { presentSources: presentSrcs.length, of: per.length, independentInstruments: instruments.length, instruments, singleInstrument, negatingSources: negSrcs.length }, contested, asserted }, of: ofAll }));
+  q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'verdict', addr: `verdict:${(question ?? '').slice(0, 20)}`, body: { answer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, nullSupport: p.nullSupport, negated: p.negated })), penelope: pen.verdict, corroboration: { presentSources: presentSrcs.length, of: per.length, independentInstruments: instruments.length, instruments, singleInstrument, negatingSources: negSrcs.length }, contested, asserted }, of: ofAll }));
   if (asserted) q(() => P.weave(hp, { cell: 'REC·Pattern', kind: 'conv-say', addr: `say:${(question ?? '').slice(0, 20)}`, body: { answer: r.answer, sources: presentSrcs, spoken: true }, of: ofAll }));
-  else q(() => P.weave(hp, { cell: 'REC·Pattern', kind: 'conv-rec', addr: `reopen:${(question ?? '').slice(0, 20)}`, body: { open: true, reason: contested ? 'contradiction' : negSrcs.length ? 'negated' : 'no_signal', presentSources: presentSrcs.length, answer: r.answer ?? null }, of: ofAll }));
+  else q(() => P.weave(hp, { cell: 'REC·Pattern', kind: 'conv-rec', addr: `reopen:${(question ?? '').slice(0, 20)}`, body: { open: true, reason: contested ? 'contradiction' : negSrcs.length ? 'negated' : !penStated ? 'penelope_none' : 'no_signal', presentSources: presentSrcs.length, answer: r.answer ?? null }, of: ofAll }));
 
-  return { asserted, contested, reopened: !asserted, answer: asserted ? r.answer : null, looseAnswer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, nullSupport: p.nullSupport, total: p.total, negated: p.negated, present: p.present })), presentSources: presentSrcs.length, instruments, singleInstrument };
+  return { asserted, contested, reopened: !asserted, penelope: pen.verdict, answer: asserted ? r.answer : null, looseAnswer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, nullSupport: p.nullSupport, total: p.total, negated: p.negated, present: p.present })), presentSources: presentSrcs.length, instruments, singleInstrument };
 }
 export default { pipeline };
