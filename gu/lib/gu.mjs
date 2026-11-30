@@ -3,6 +3,7 @@ import { runResearch } from './research-run.mjs';
 import { retrieve } from './web.mjs';
 import { knownEntity, induceConcepts } from './research.mjs';
 import { edgesFromRead, factsFromRead } from './read-edges.mjs';
+import { verbFacts, nominalFacts, copulaFacts } from './swarm.mjs';
 // what it read and GENERATE an answer, holding none of the readers' code.
 //
 //   THE PIPELINE (English, default): penelope organs/converse.mjs: READ (khora readDocument) -> HEAR (statements become premises) -> DEF (the asker's declared relation) -> SYN (the derivation floor
@@ -185,18 +186,22 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
      *  extract typed facts + kinds, and WEAVE them to the log. Query later, no re-read. */
     async ingest({ text, source = null } = {}) {
       const w = await readDocument(String(text ?? ''), { language: 'en', rows: true, minCharacters: 1 });
-      const facts = factsFromRead(w);
+      // many EYES attest each fact: verb / nominal / copula parsers of the same rows
+      const byEye = { verb: verbFacts(w), nominal: nominalFacts(w), copula: copulaFacts(w) };
+      const byKey = new Map();
+      for (const [eye, fs] of Object.entries(byEye)) for (const f of fs) { const k = `${f.s}|${f.rel}|${f.o}`; if (!byKey.has(k)) byKey.set(k, { ...f, eyes: new Set() }); byKey.get(k).eyes.add(eye); }
+      const facts = [...byKey.values()];
       try { P.weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: 'kind:fact', body: { name: 'fact', cell: 'CON·Figure' } }); } catch { /* exists */ }
       let woven = 0;
       for (const f of facts) {
-        try { P.weave(h, { cell: 'CON·Figure', kind: 'fact', addr: `fact:${f.rel}:${f.s}:${f.o}`, body: { s: f.s, rel: f.rel, o: f.o, type: f.type, source }, basis: { from: source } }); woven++; } catch { /* dedup */ }
+        try { P.weave(h, { cell: 'CON·Figure', kind: 'fact', addr: `fact:${f.rel}:${f.s}:${f.o}`, body: { s: f.s, rel: f.rel, o: f.o, eyes: [...f.eyes], support: f.eyes.size, source }, basis: { from: source } }); woven++; } catch { /* dedup */ }
       }
       const concepts = induceConcepts(facts.map((f) => ({ s: f.s, rel: f.rel, o: f.o })));
       for (const c of concepts) {
         try { P.weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: `kind:${c.kind}`, body: { name: c.kind, cell: 'INS·Pattern' } }); } catch { /* exists */ }
         try { P.weave(h, { cell: 'INS·Pattern', kind: c.kind, addr: `concept:${c.kind}`, body: { kind: c.kind, members: c.members, basis: c.basis } }); } catch { /* exists */ }
       }
-      return { facts: woven, relations: facts.filter((f) => f.type === 'relation').length, times: facts.filter((f) => f.type === 'time').length, concepts: concepts.length };
+      return { facts: woven, multiEye: facts.filter((f) => f.eyes.size >= 2).length, singleEye: facts.filter((f) => f.eyes.size === 1).length, concepts: concepts.length };
     },
     /** query({ question, verb, from }) -> answer over WHAT IS IN THE LOG. Folds the
      *  ingested facts + concepts and runs the join/converge. No reading. */
