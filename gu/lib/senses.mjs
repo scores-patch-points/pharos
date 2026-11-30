@@ -70,7 +70,14 @@ export const available = () => ({ ocr: has('tesseract'), pdf: has('pdftotext'), 
 
 export function ocrFile(file) { if (!has('tesseract')) throw gap('no_ocr_medium', 'tesseract not installed'); return execFileSync('tesseract', [file, 'stdout'], { encoding: 'utf8' }); }
 export function pdfFile(file) { if (!has('pdftotext')) throw gap('no_pdf_medium', 'pdftotext not installed'); return execFileSync('pdftotext', [file, '-'], { encoding: 'utf8' }); }
-export async function audioFile(file) { if (!has('whisper-cli')) throw gap('no_audio_medium', 'whisper-cli not installed'); try { const out = execFileSync('whisper-cli', ['-f', file, '-nt'], { encoding: 'utf8' }); if (out && out.trim()) return out; } catch { /* fall through to file */ } const f = file.replace(/\.[^.]+$/, '') + '.txt'; try { return fs.readFileSync(f, 'utf8'); } catch { throw gap('audio_empty', file); } }
+export async function audioFile(file) {
+  if (!has('whisper-cli')) throw gap('no_audio_medium', 'whisper-cli not installed');
+  const def = process.env.HOME + '/.cache/whisper/ggml-base.en.bin';
+  const model = process.env.WHISPER_MODEL || (fs.existsSync(def) ? def : null);
+  if (!model) throw gap('no_asr_model', 'set WHISPER_MODEL to a ggml whisper model');
+  try { const out = execFileSync('whisper-cli', ['-m', model, '-f', file, '-nt'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); if (out && out.trim()) return out.trim(); } catch { /* fall through */ }
+  const f = file.replace(/\.[^.]+$/, '') + '.txt'; try { return fs.readFileSync(f, 'utf8'); } catch { throw gap('asr_empty', file); }
+}
 export async function translateText(text, model = process.env.FOLD_TRANSLATE_MODEL || 'gemma2:2b') {
   const r = await fetch((process.env.OLLAMA_URL || 'http://localhost:11434') + '/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, prompt: `Translate the following into English. Output only the translation, no notes:\n\n${text}`, stream: false }) });
   if (!r.ok) throw gap('no_translator', `ollama ${r.status}`);
