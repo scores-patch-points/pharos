@@ -7,7 +7,7 @@ const subtree = (rows, headId) => {
   while (ch) { ch = false; for (const r of rows) if (ids.has(r.head) && !ids.has(r.id) && NP_DEPS.has(r.deprel)) { ids.add(r.id); ch = true; } }
   return ids;
 };
-const np = (rows, headId) => {
+export const np = (rows, headId) => {
   const ids = subtree(rows, headId);
   const toks = rows.filter((r) => ids.has(r.id)).sort((a, b) => a.id - b.id);
   const propns = toks.filter((r) => r.upos === "PROPN");
@@ -76,11 +76,11 @@ export function factsFromRead(w) {
       if (objRow && subjFace) {
         let prep = null; if (!direct.length) { const pc = kids(objRow.id).find((r) => r.deprel === "case"); if (pc) prep = pc.lemma; }
         const o = np(rows, objRow.id);
-        if (o && o.toLowerCase() !== subjFace.toLowerCase()) facts.push({ s: subjFace.toLowerCase(), rel: (verb + (prep ? "_" + prep : "")).toLowerCase(), o: o.toLowerCase(), type: "relation" });
+        if (o && o.toLowerCase() !== subjFace.toLowerCase()) facts.push({ s: subjFace.toLowerCase(), rel: (verb + (prep ? "_" + prep : "")).toLowerCase(), o: o.toLowerCase(), type: "relation", family: relationFamily(verb + (prep ? "_" + prep : "")) });
       }
     } else if (subjFace) {
       const o = np(rows, root.id);
-      if (o && o.toLowerCase() !== subjFace.toLowerCase()) facts.push({ s: subjFace.toLowerCase(), rel: "be", o: o.toLowerCase(), type: "relation" });
+      if (o && o.toLowerCase() !== subjFace.toLowerCase()) facts.push({ s: subjFace.toLowerCase(), rel: "be", o: o.toLowerCase(), type: "relation", family: "kind" });
     }
 
     // nominal: possessive ("her/Charlotte's novel X" -> (possessor, have_<headNoun>, X))
@@ -92,13 +92,30 @@ export function factsFromRead(w) {
       const possessed = np(rows, headRow.id);   // the full possessed NP ("Jane Eyre")
       const inSub = rows.filter((x) => subtree(rows, headRow.id).has(x.id));
       const relNoun = (inSub.find((x) => x.upos === "NOUN") ?? headRow).lemma;   // "novel", not "Eyre"
-      if (possessed && possessed.toLowerCase() !== poss.toLowerCase()) facts.push({ s: poss.toLowerCase(), rel: "have_" + relNoun.toLowerCase(), o: possessed.toLowerCase(), type: "relation" });
+      if (possessed && possessed.toLowerCase() !== poss.toLowerCase()) facts.push({ s: poss.toLowerCase(), rel: "have_" + relNoun.toLowerCase(), o: possessed.toLowerCase(), type: "relation", family: relationFamily("have_" + relNoun.toLowerCase()) });
     }
 
     // temporal attribute: a year attached in the clause -> (subject, in, YYYY)
-    for (const r of rows) if (YEAR.test(r.form) && subjFace) facts.push({ s: subjFace.toLowerCase(), rel: "in", o: r.form, type: "time" });
+    for (const r of rows) if (YEAR.test(r.form) && subjFace) facts.push({ s: subjFace.toLowerCase(), rel: "in", o: r.form, type: "time", family: "date" });
     if (subjFace) prevSubj = subjFace;
   }
   const seen = new Set();
   return facts.filter((f) => { const k = f.s + "|" + f.rel + "|" + f.o; if (seen.has(k)) return false; seen.add(k); return true; });
+}
+
+// ── relation families: collapse surface labels to a small ontology so a question's
+//    verb ("wrote") matches the fact however it was phrased ("have_novel", "authored").
+const FAMILIES = [
+  [/^(write|wrote|written|writing|author|authored|compose|composed|pen|penned|script)/, "author_of"],
+  [/^(publish|published|print|issued|release|pseudonym|alias|aka|pen.?name|nickname)/, "alias_of"],
+  [/^(be|is|was|were|am|become|became)/, "kind"],
+  [/^(locate|located|situated|based|live|lived|reside|resides)/, "located_in"],
+];
+const WORK_NOUN = /^(novel|book|work|poem|play|story|essay|song|film|tale|volume|text)/;
+export function relationFamily(rel) {
+  const r = String(rel ?? "").toLowerCase();
+  if (r === "in" || /^in_/.test(r) || /^date/.test(r)) return "date";
+  if (/^have_/.test(r)) return WORK_NOUN.test(r.slice(5)) ? "author_of" : "has";
+  for (const [re, fam] of FAMILIES) if (re.test(r)) return fam;
+  return r; // unknown relation: its own family
 }
