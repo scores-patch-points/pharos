@@ -1,8 +1,7 @@
-// pipeline.mjs — the whole loop, every stage woven to pharos, each by its owner.
-//   khora   reads (readDocument -> EOT)            writes Existence
-//   janus   reasons: cues/readings + facts         writes Structure (SYN·Figure, CON·Figure)
-//   penelope judges (EVA) then ASSERTS (REC·Pattern conv-say) or REOPENS (REC·Pattern conv-rec)
-// Nothing is computed off-log.
+// pipeline.mjs — the whole loop over N sources, every stage woven to pharos, owner-correct.
+//   khora reads each source (INS·Figure)         | janus reasons: cues+readings+facts (SYN/CON)
+//   the swarm attests each source (EVA·Figure)   | penelope judges + ASSERTS (conv-say) only if
+//   the assertion survives across >=2 sources with no contradiction; else REOPENS (conv-rec).
 import * as P from '../../lib/pharos.mjs';
 import { edgesFromRead } from './read-edges.mjs';
 import { swarm } from './swarm.mjs';
@@ -10,62 +9,70 @@ import { research } from './research.mjs';
 const RD = new URL('../../../Zenodotus/native/reading.js', import.meta.url);
 const EOT = new URL('../../../Zenodotus/native/kernel/eot-rich.js', import.meta.url);
 const RF = new URL('../../../janus/native/organs/reasoning-flow.js', import.meta.url);
-
 const KINDS = { 'relation': 'CON·Figure', 'reading-cue': 'SYN·Figure', 'reading': 'SYN·Pattern', 'eye': 'EVA·Figure', 'verdict': 'EVA·Figure', 'conv-say': 'REC·Pattern', 'conv-rec': 'REC·Pattern' };
 const q = (fn) => { try { return fn(); } catch { return null; } };
 
-export async function pipeline({ dir, text, question, assertion, from, verb = null, kind = null } = {}) {
+// trails that will not let a negation cue go idle: ignoring Polarity=Neg is unsound, so its
+// idle cost is huge and the negation reading's cost is ~0 -> the least path must TAKE it.
+function negationTrails(makeTrails) {
+  const t = makeTrails(); const idl = t.bitsIdle.bind(t), rd = t.bitsReading.bind(t);
+  t.bitsIdle = (k) => (/Polarity=Neg/.test(String(k)) ? 1e6 : idl(k));
+  t.bitsReading = (s) => (/negation/.test(String(s)) ? 0 : rd(s));
+  return t;
+}
+
+export async function pipeline({ dir, text, sources, question, assertion, from, verb = null, kind = null } = {}) {
   process.env.PHAROS = dir;
   const hk = P.open('pipeline', { dir, writer: 'khora' });
   const hj = P.open('pipeline', { dir, writer: 'janus' });
   const hp = P.open('pipeline', { dir, writer: 'penelope' });
   for (const [k, cell] of Object.entries(KINDS)) q(() => P.weave(hk, { cell: 'DEF·Figure', kind: 'kind', addr: `kind:${k}`, body: { name: k, cell } }));
-  const docAddr = `doc:${(question ?? '').slice(0, 24)}`;
-
-  // ── khora: READ ──
   const { readDocument } = await import(RD.href);
-  const w = await readDocument(String(text ?? ''), { language: 'en', rows: true, minCharacters: 1 });
-  const readQ = q(() => P.weave(hk, { cell: 'INS·Figure', kind: 'read', addr: docAddr, body: { sentences: (w.sentences ?? []).length, edges: (w.edges ?? []).length, by: w.parseBy ?? null } }));
-  const ofRead = readQ?.id ? [readQ.id] : [];
-
-  // ── janus: REASON — cues per sentence (toEot -> flow) + facts (CON) ──
   const { toEot } = await import(EOT.href);
   const { flow, cueTable, makeTrails, ORGANS } = await import(RF.href);
   const cues = cueTable(null);
-  const cueRows = []; const readingKinds = [];
-  for (const p of (w.parse ?? [])) {
-    const rows = p.rows ?? []; if (!rows.length) continue;
-    const txt = w.sentences?.[p.order]?.text ?? '';
-    const sent = { sentId: p.order, lines: [txt], text: txt, tokens: rows.map((r) => ({ id: r.id, form: r.form ?? '', lemma: r.lemma, upos: r.upos, feats: r.feats ?? '', head: r.head, deprel: r.deprel })) };
-    let f; try { f = flow(toEot(sent, { language: 'eng' }), { cues, trails: makeTrails() }); } catch { continue; }
-    const kinds = (f.cues ?? []).map((c) => c.kind);
-    cueRows.push({ text: txt, kinds });
-    q(() => P.weave(hj, { cell: 'SYN·Figure', kind: 'reading-cue', addr: `${docAddr}#s${p.order}`, body: { sentence: txt, cues: kinds, ties: f.ties ?? 0 }, of: ofRead }));
-    for (const rd of (f.readings ?? [])) { readingKinds.push(rd.kind); q(() => P.weave(hj, { cell: 'SYN·Pattern', kind: 'reading', addr: `${docAddr}#s${p.order}#${rd.id}`, body: { reading: rd.kind, organ: ORGANS[rd.kind]?.[1] ?? null, row: ORGANS[rd.kind]?.[0] ?? null, why: rd.why ?? null }, of: ofRead })); }
+
+  const srcs = (sources && sources.length) ? sources : [{ name: 'doc', text }];
+  const per = [];
+  for (const src of srcs) {
+    const name = src.name ?? `doc${per.length}`; const dAddr = `doc:${name}`;
+    const w = await readDocument(String(src.text ?? ''), { language: 'en', rows: true, minCharacters: 1 });
+    const readQ = q(() => P.weave(hk, { cell: 'INS·Figure', kind: 'read', addr: dAddr, body: { source: name, sentences: (w.sentences ?? []).length }, of: [] }));
+    const ofRead = readQ?.id ? [readQ.id] : [];
+    let negated = false, hypothetical = false; const readingKinds = [];
+    for (const p of (w.parse ?? [])) {
+      const rows = p.rows ?? []; if (!rows.length) continue;
+      const txt = w.sentences?.[p.order]?.text ?? '';
+      const sent = { sentId: p.order, lines: [txt], text: txt, tokens: rows.map((r) => ({ id: r.id, form: r.form ?? '', lemma: r.lemma, upos: r.upos, feats: r.feats ?? '', head: r.head, deprel: r.deprel })) };
+      let f; try { f = flow(toEot(sent, { language: 'eng' }), { cues, trails: negationTrails(makeTrails) }); } catch { continue; }
+      const ck = (f.cues ?? []).map((c) => c.kind);
+      q(() => P.weave(hj, { cell: 'SYN·Figure', kind: 'reading-cue', addr: `${dAddr}#s${p.order}`, body: { sentence: txt, cues: ck }, of: ofRead }));
+      for (const rd of (f.readings ?? [])) { readingKinds.push(rd.kind); q(() => P.weave(hj, { cell: 'SYN·Pattern', kind: 'reading', addr: `${dAddr}#s${p.order}#${rd.kind}`, body: { reading: rd.kind, organ: ORGANS[rd.kind]?.[1] ?? null, taken: (f.least?.readings ?? []).some((r) => r.kind === rd.kind) }, of: ofRead })); if (rd.kind === 'negation') negated = true; if (rd.kind === 'counterfactual' || rd.kind === 'hypothetical') hypothetical = true; }
+      if (ck.some((k) => /Polarity=Neg/.test(k))) negated = true;
+    }
+    const edges = edgesFromRead(w);
+    for (const e of edges) q(() => P.weave(hj, { cell: 'CON·Figure', kind: 'relation', addr: `${dAddr}:rel:${e.rel}:${e.s}:${e.o}`, body: { s: e.s, rel: e.rel, o: e.o, source: name }, of: ofRead }));
+    const sw = await swarm(assertion, w);
+    for (const eye of sw.eyes) q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'eye', addr: `${dAddr}:eye:${eye.name}`, body: { eye: eye.name, has: eye.has, score: eye.score ?? null, nullMax: eye.nullMax ?? null, source: name }, of: ofRead }));
+    per.push({ name, edges, support: sw.support, total: sw.total, negated, hypothetical, ofRead, present: sw.support >= 1 && !negated && !hypothetical });
   }
-  const edges = edgesFromRead(w);
-  for (const e of edges) q(() => P.weave(hj, { cell: 'CON·Figure', kind: 'relation', addr: `rel:${e.rel}:${e.s}:${e.o}`, body: { s: e.s, rel: e.rel, o: e.o }, of: ofRead }));
 
-  // ── swarm: multiple eyes on the assertion ──
-  const sw = await swarm(assertion, w);
-  for (const eye of sw.eyes) q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'eye', addr: `eye:${eye.name}`, body: { eye: eye.name, has: eye.has, score: eye.score ?? null, nullMax: eye.nullMax ?? null, note: eye.note ?? null }, of: ofRead }));
-
-  // ── the join (SYN/EVA cost) ──
+  // the join over ALL sources' facts, typed by the asked kind/verb
+  const allEdges = per.flatMap((p) => p.edges);
   const kw = kind ? String(kind).toLowerCase() : null, vw = verb ? String(verb).toLowerCase() : null;
-  const answerIf = (node) => (kw && edges.some((e) => e.s === node && e.rel === 'be' && e.o === kw)) || (vw && edges.some((e) => e.s === node && e.rel === vw)) || (!kw && !vw);
-  const r = research(edges, { from: from ?? assertion?.s, answerIf });
+  const answerIf = (node) => (kw && allEdges.some((e) => e.s === node && e.rel === 'be' && e.o === kw)) || (vw && allEdges.some((e) => e.s === node && e.rel === vw)) || (!kw && !vw);
+  const r = research(allEdges, { from: from ?? assertion?.s, answerIf });
 
-  // ── the assertion's clause negated/hypothetical? (janus cue on the sentence that carries it) ──
-  const negated = cueRows.some((c) => c.kinds.some((k) => /Polarity=Neg/.test(k))) || readingKinds.includes('negation');
-  const hypothetical = cueRows.some((c) => c.kinds.some((k) => /Mood=(Cnd|Sub)/.test(k))) || readingKinds.some((k) => k === 'counterfactual' || k === 'hypothetical');
-  const survives = sw.support >= 2 && !negated && !hypothetical;
+  // multi-source decision (penelope)
+  const presentSrcs = per.filter((p) => p.present).map((p) => p.name);
+  const negSrcs = per.filter((p) => p.negated).map((p) => p.name);
+  const contested = presentSrcs.length > 0 && negSrcs.length > 0;
+  const asserted = !contested && presentSrcs.length >= 2;                 // must survive across >=2 sources
+  const ofAll = per.flatMap((p) => p.ofRead);
+  q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'verdict', addr: `verdict:${(question ?? '').slice(0, 20)}`, body: { answer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, negated: p.negated })), presentSources: presentSrcs.length, negatingSources: negSrcs.length, contested, asserted }, of: ofAll }));
+  if (asserted) q(() => P.weave(hp, { cell: 'REC·Pattern', kind: 'conv-say', addr: `say:${(question ?? '').slice(0, 20)}`, body: { answer: r.answer, sources: presentSrcs, spoken: true }, of: ofAll }));
+  else q(() => P.weave(hp, { cell: 'REC·Pattern', kind: 'conv-rec', addr: `reopen:${(question ?? '').slice(0, 20)}`, body: { open: true, reason: contested ? 'contradiction' : negSrcs.length ? 'negated' : presentSrcs.length === 1 ? 'single_source' : 'insufficient', presentSources: presentSrcs.length, answer: r.answer ?? null }, of: ofAll }));
 
-  // ── penelope: EVA verdict, then ASSERT or REOPEN ──
-  const verdictQ = q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'verdict', addr: `verdict:${docAddr}`, body: { answer: r.answer ?? null, support: sw.support, eyes: sw.eyes.map((e) => e.name), negated, hypothetical, survives }, of: ofRead }));
-  let spoken = null;
-  if (survives) spoken = q(() => P.weave(hp, { cell: 'REC·Pattern', kind: 'conv-say', addr: `say:${docAddr}`, body: { answer: r.answer, path: (r.path ?? []).map((s) => `${s.from} ${s.rel} ${s.to}`), spoken: true }, of: ofRead }));
-  else q(() => P.weave(hp, { cell: 'REC·Pattern', kind: 'conv-rec', addr: `reopen:${docAddr}`, body: { open: true, reason: negated ? 'negated' : hypothetical ? 'hypothetical' : `support ${sw.support}/${sw.total}`, question, answer: r.answer ?? null }, of: ofRead }));
-
-  return { answer: survives ? r.answer : null, asserted: survives, reopened: !survives, support: sw.support, total: sw.total, negated, hypothetical, cues: cueRows.map((c) => c.kinds), of: ofRead[0] ?? null };
+  return { asserted, contested, reopened: !asserted, answer: asserted ? r.answer : null, looseAnswer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, total: p.total, negated: p.negated, present: p.present })), presentSources: presentSrcs.length };
 }
 export default { pipeline };
