@@ -11,10 +11,10 @@ const RD = new URL('../../../Zenodotus/native/reading.js', import.meta.url);
 const EOT = new URL('../../../Zenodotus/native/kernel/eot-rich.js', import.meta.url);
 const RF = new URL('../../../janus/native/organs/reasoning-flow.js', import.meta.url);
 
-const KINDS = { 'relation': 'CON·Figure', 'reading-cue': 'SYN·Figure', 'eye': 'EVA·Figure', 'verdict': 'EVA·Figure', 'conv-say': 'REC·Pattern', 'conv-rec': 'REC·Pattern' };
+const KINDS = { 'relation': 'CON·Figure', 'reading-cue': 'SYN·Figure', 'reading': 'SYN·Pattern', 'eye': 'EVA·Figure', 'verdict': 'EVA·Figure', 'conv-say': 'REC·Pattern', 'conv-rec': 'REC·Pattern' };
 const q = (fn) => { try { return fn(); } catch { return null; } };
 
-export async function pipeline({ dir, text, question, assertion, from, verb = null } = {}) {
+export async function pipeline({ dir, text, question, assertion, from, verb = null, kind = null } = {}) {
   process.env.PHAROS = dir;
   const hk = P.open('pipeline', { dir, writer: 'khora' });
   const hj = P.open('pipeline', { dir, writer: 'janus' });
@@ -30,9 +30,9 @@ export async function pipeline({ dir, text, question, assertion, from, verb = nu
 
   // ── janus: REASON — cues per sentence (toEot -> flow) + facts (CON) ──
   const { toEot } = await import(EOT.href);
-  const { flow, cueTable, makeTrails } = await import(RF.href);
+  const { flow, cueTable, makeTrails, ORGANS } = await import(RF.href);
   const cues = cueTable(null);
-  const cueRows = [];
+  const cueRows = []; const readingKinds = [];
   for (const p of (w.parse ?? [])) {
     const rows = p.rows ?? []; if (!rows.length) continue;
     const txt = w.sentences?.[p.order]?.text ?? '';
@@ -41,6 +41,7 @@ export async function pipeline({ dir, text, question, assertion, from, verb = nu
     const kinds = (f.cues ?? []).map((c) => c.kind);
     cueRows.push({ text: txt, kinds });
     q(() => P.weave(hj, { cell: 'SYN·Figure', kind: 'reading-cue', addr: `${docAddr}#s${p.order}`, body: { sentence: txt, cues: kinds, ties: f.ties ?? 0 }, of: ofRead }));
+    for (const rd of (f.readings ?? [])) { readingKinds.push(rd.kind); q(() => P.weave(hj, { cell: 'SYN·Pattern', kind: 'reading', addr: `${docAddr}#s${p.order}#${rd.id}`, body: { reading: rd.kind, organ: ORGANS[rd.kind]?.[1] ?? null, row: ORGANS[rd.kind]?.[0] ?? null, why: rd.why ?? null }, of: ofRead })); }
   }
   const edges = edgesFromRead(w);
   for (const e of edges) q(() => P.weave(hj, { cell: 'CON·Figure', kind: 'relation', addr: `rel:${e.rel}:${e.s}:${e.o}`, body: { s: e.s, rel: e.rel, o: e.o }, of: ofRead }));
@@ -50,11 +51,13 @@ export async function pipeline({ dir, text, question, assertion, from, verb = nu
   for (const eye of sw.eyes) q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'eye', addr: `eye:${eye.name}`, body: { eye: eye.name, has: eye.has, score: eye.score ?? null, nullMax: eye.nullMax ?? null, note: eye.note ?? null }, of: ofRead }));
 
   // ── the join (SYN/EVA cost) ──
-  const r = research(edges, { from: from ?? assertion?.s, answerIf: () => true });
+  const kw = kind ? String(kind).toLowerCase() : null, vw = verb ? String(verb).toLowerCase() : null;
+  const answerIf = (node) => (kw && edges.some((e) => e.s === node && e.rel === 'be' && e.o === kw)) || (vw && edges.some((e) => e.s === node && e.rel === vw)) || (!kw && !vw);
+  const r = research(edges, { from: from ?? assertion?.s, answerIf });
 
   // ── the assertion's clause negated/hypothetical? (janus cue on the sentence that carries it) ──
-  const negated = cueRows.some((c) => c.kinds.some((k) => /Polarity=Neg/.test(k)));
-  const hypothetical = cueRows.some((c) => c.kinds.some((k) => /Mood=(Cnd|Sub)/.test(k)));
+  const negated = cueRows.some((c) => c.kinds.some((k) => /Polarity=Neg/.test(k))) || readingKinds.includes('negation');
+  const hypothetical = cueRows.some((c) => c.kinds.some((k) => /Mood=(Cnd|Sub)/.test(k))) || readingKinds.some((k) => k === 'counterfactual' || k === 'hypothetical');
   const survives = sw.support >= 2 && !negated && !hypothetical;
 
   // ── penelope: EVA verdict, then ASSERT or REOPEN ──
