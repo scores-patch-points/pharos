@@ -4,6 +4,7 @@
 // INDEPENDENT instruments. Everything woven to pharos; a refutation is decisive.
 import * as P from '../../lib/pharos.mjs';
 import { swarm } from './swarm.mjs';
+import { dateQuantity, scriptOf, crossLingual, tables } from './senses.mjs';
 const EOT = new URL('../../../Zenodotus/native/kernel/eot-rich.js', import.meta.url);
 const RF = new URL('../../../janus/native/organs/reasoning-flow.js', import.meta.url);
 const KINDS = { 'eye': 'EVA·Figure', 'verdict': 'EVA·Figure', 'conv-say': 'REC·Pattern', 'conv-rec': 'REC·Pattern' };
@@ -59,6 +60,21 @@ export async function falsify({ dir, assertion, materials = [], question = null 
     return { falsified: true, verdict: 'falsified', by: t0[0], senses: t0, rejected, tier: 0, escalated: false, materials: materials.map((m) => ({ name: m.name, refutes: t0.some((r) => r.source === m.name), rejected: rejected.some((r) => r.source === m.name) })) };
   }
 
+  // ── TIER 2: date & quantity arithmetic — cheap, exact, and decisive if it conflicts ──
+  const claimText = question ?? `${assertion?.s ?? ''} ${assertion?.rel ?? ''} ${assertion?.o ?? ''}`;
+  const materialTexts = materials.map((m) => m.text ?? (m.w?.sentences ?? []).map((x) => x.text).join(' '));
+  const dq = dateQuantity(claimText, materialTexts);
+  // falsify the falsification: a date conflict is decisive only if a material SCOPES the subject
+  const dateScoped = dq.status === 'refute' && materialTexts.some((t) => scopes(t, assertion));
+  if (dq.status === 'refute' && !dateScoped) rejected.push({ sense: 'date', why: 'does_not_scope', detail: dq.why });
+  if (dateScoped) {
+    weave('eye', `t2:date`, { tier: 2, sense: 'date', refutes: true, why: dq.why });
+    weave('verdict', `verdict:${tag}`, { falsified: true, by: 'date', tier: 2, why: dq.why });
+    weave('conv-rec', `reopen:${tag}`, { open: true, reason: 'date_conflict', answer: null });
+    return { falsified: true, verdict: 'falsified', by: { sense: 'date', why: dq.why }, tier: 2, escalated: true, rejected };
+  }
+  if (dq.status !== 'pass') weave('eye', `t2:date`, { tier: 2, sense: 'date', refutes: false, note: dq.why });
+
   // ── TIER 1: cheap semantic eyes (only reached if nothing refuted) ──
   const per = [];
   for (const m of materials) {
@@ -66,6 +82,15 @@ export async function falsify({ dir, assertion, materials = [], question = null 
     for (const e of sw.eyes) weave('eye', `t1:${e.name}:${m.name}`, { tier: 1, sense: e.name, source: m.name, has: e.has, score: e.score ?? null, nullMax: e.nullMax ?? null });
     per.push({ name: m.name, support: sw.support, nullSupport: m.null ?? 0, present: sw.support > (m.null ?? 0), eyes: sw.eyes.filter((e) => e.has).map((e) => e.name) });
   }
+  // ── TIER 3: structure (sight of tables), language, cross-lingual ──
+  const typedGaps = [], structure = [];
+  for (let i = 0; i < materials.length; i++) {
+    const tx = materialTexts[i] ?? '';
+    const tb = tables(tx); if (tb.length) { structure.push({ source: materials[i].name, tables: tb.length, cells: tb.reduce((n, t) => n + t.rows.length * t.header.length, 0) }); weave('eye', `t3:sight:${materials[i].name}`, { tier: 3, sense: 'sight', source: materials[i].name, tables: tb.length }); }
+    const cl = crossLingual(claimText, tx); if (cl.status === 'gap') { typedGaps.push({ sense: 'cross_lingual', source: materials[i].name, ...cl }); weave('eye', `t3:xling:${materials[i].name}`, { tier: 3, sense: 'cross_lingual', source: materials[i].name, ...cl }); }
+  }
+  // media with no instrument here are TYPED GAPS, never silent
+  typedGaps.push({ sense: 'hearing', why: 'no_audio_medium' }, { sense: 'vision', why: 'no_image_medium' });
   // contradiction across materials
   const presentSrcs = per.filter((p) => p.present), negFromT0 = [];
   const instruments = [...new Set(presentSrcs.flatMap((p) => p.eyes))];
@@ -73,6 +98,6 @@ export async function falsify({ dir, assertion, materials = [], question = null 
   weave('verdict', `verdict:${tag}`, { falsified: false, tier: 1, presentSources: presentSrcs.map((p) => p.name), instruments, survives });
   if (survives) weave('conv-say', `say:${tag}`, { answer: assertion?.o ?? null, spoken: true });
   else weave('conv-rec', `reopen:${tag}`, { open: true, reason: 'no_signal', answer: null });
-  return { falsified: false, verdict: survives ? 'survives' : 'insufficient', tier: 1, escalated: false, rejected, presentSources: presentSrcs.map((p) => p.name), instruments, materials: per };
+  return { falsified: false, verdict: survives ? 'survives' : 'insufficient', tier: 1, escalated: false, rejected, presentSources: presentSrcs.map((p) => p.name), instruments, structure, typedGaps, tier: 3, escalated: true, materials: per };
 }
 export default { falsify };
