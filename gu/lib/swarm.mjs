@@ -55,11 +55,26 @@ export function copulaFacts(w) {
   return out;
 }
 
+// EYE 5 — passage retrieval (RAG): embed the assertion's subject+relation, rank the material's
+// sentences, and attest ONLY if the top passage contains BOTH subject and object AND beats the
+// field's own bar (the smell eye's null). This is how a retriever answers, made an independent eye.
+export async function passageEye(assertion, w) {
+  const text = String(w?.text ?? (w?.parse ?? []).map((p) => p.text ?? '').join(' '));
+  const sents = text.split(/(?<=[.!?])\s+/).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x.length > 20);
+  if (!sents.length) return { has: false, note: 'no_text' };
+  const q = `${assertion.s} ${String(assertion.rel ?? '').replace(/_/g, ' ')}`;
+  const { scored, median, bar } = await rank(q, sents);
+  const top = scored[0];
+  const both = !!top && norm(top.item).includes(norm(assertion.s)) && (!assertion.o || norm(top.item).includes(norm(assertion.o)));
+  const has = both && top.score >= bar;
+  return { has, score: top?.score ?? 0, nullMax: median ?? 0, bar, passage: top?.item ?? null, note: has ? 'passage+null' : both ? 'below_null' : 'passage_missing_terms' };
+}
 const hasFact = (assertion, facts) => facts.some((f) => norm(f.s) === norm(assertion.s) && norm(f.o) === norm(assertion.o) && relStem(f.rel) === relStem(assertion.rel));
 
 /** swarm(assertion, w) -> { eyes, support, total, verdict, carriers }. */
 export async function swarm(assertion, w) {
   const V = verbFacts(w), N = nominalFacts(w), C = copulaFacts(w);
+  const P = await passageEye(assertion, w);
   const eyes = [
     { name: 'verb', has: hasFact(assertion, V) },
     { name: 'nominal', has: hasFact(assertion, N) },
@@ -78,12 +93,13 @@ export async function swarm(assertion, w) {
     score = m.scored[0]?.score ?? 0; nullMax = n.scored[0]?.score ?? 0;
     smellHas = score > nullMax + 0.02;                      // must beat the null, with a margin
   } else if (matching.length) { nullNote = 'no_null'; } else { nullNote = 'no_match'; }
+  eyes.push({ name: 'passage', has: P.has, score: P.score != null ? +P.score.toFixed(3) : null, nullMax: P.nullMax != null ? +P.nullMax.toFixed(3) : null, ...(P.note ? { note: P.note } : {}) });
   eyes.push({ name: 'smell', has: smellHas, score: +score.toFixed(3), nullMax: +nullMax.toFixed(3), ...(nullNote ? { note: nullNote } : {}) });
   // perturbation: which sentences carry it on their own (drop-one)
   const carriers = [];
   (w.parse ?? []).forEach((p, i) => { const sub = { parse: [p] }; if (hasFact(assertion, [...verbFacts(sub), ...nominalFacts(sub), ...copulaFacts(sub)])) carriers.push(i); });
   const support = eyes.filter((e) => e.has).length;
   const verdict = support >= 2 ? 'survives' : support === 1 ? 'single-eye' : 'absent';
-  return { eyes, support, total: eyes.length, verdict, carriers, sentences: (w.parse ?? []).length };
+  return { eyes, support, total: eyes.length, verdict, carriers, sentences: (w.parse ?? []).length, passages: P.passage ? [{ text: P.passage, score: P.score, nullMax: P.nullMax }] : [] };
 }
-export default { swarm, verbFacts, nominalFacts, copulaFacts };
+export default { swarm, verbFacts, nominalFacts, copulaFacts, passageEye };
