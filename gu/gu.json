@@ -204,6 +204,18 @@
     "native/the-fold/surprise-gate.mjs": "ee30b35a920210bbe4f2c9d1b65f8c7d25536e34fee46a4e2d51d60590053916"
    },
    "commit": "53086a9a8775393ec39e637342258f06370a4f3a"
+  },
+  "janus": {
+   "repo": "scores-patch-points/janus",
+   "files": {
+    "native/organs/cue-transfer.mjs": "36e08d5ee26542370b7aef05880c2db65c60789583cfd422246f096aff2c1f8c",
+    "native/organs/eo.js": "5cc5b0d4d0e5291645b205f21b872d88a50eea89ac30f402cfcdf571a79787f9",
+    "native/organs/hyperlexicon/channel-fold.mjs": "91971c9cb7548c66d31b061a1322661da04ebc5c702bfd1d84e7f3f619e0f9ff",
+    "native/organs/pharos-door.mjs": "d979f4d2e7cce83c3c61a782414aba7b9ecd248b14429734a34f250dd0aad9cb",
+    "native/organs/reason-ledger.mjs": "513e11d62358281db66e502516937e773b3d53186229959bdbf34c57e732cff6",
+    "native/organs/reasoning-flow.js": "c81b732e186417c119c803c76837a1c70e78389c1cfb73e70478064764c46aae"
+   },
+   "commit": "73ffa69b9eaf440c8da2f09e19bd868a862bd6ac"
   }
  },
  "priors": {

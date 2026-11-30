@@ -33,3 +33,8 @@ const a = await gu.ask('Who told Mrs. Bennet about Netherfield?');
 const d = await gu.derive({ sentences: ['Zorblat succeeded Quenlo.', 'Quenlo succeeded Marivel.'], relation: 'succeed', giver: 'owner:scenario' });
 if (a.text !== 'Mrs. Long.' || d.said.length !== 1) fail('english', a.text, d.said.length);
 fs.rmSync(dir, { recursive: true, force: true });
+
+// THE FOLD — exercise the one pipeline so the pin records every repo it loads (janus included).
+import { theFold } from './the-fold.mjs';
+await theFold({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'gu-fold-')), text: 'Alice manages Bob. Bob manages Carol.', question: 'Who manages Carol?', assertion: { s: 'alice', rel: 'manage', o: 'carol' }, from: 'carol', verb: 'manage' });
+

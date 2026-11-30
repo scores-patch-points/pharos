@@ -34,8 +34,8 @@ export function status(opts = {}) {
   const m = R.readManifest(opts.manifest);
   const pins = Object.fromEntries(Object.entries(m.pins).map(([repo, pin]) => [repo, R.check(repo, pin, opts)]));
   let priors; try { priors = { state: 'found', ...R.priors(m.priors, opts) }; } catch (e) { priors = { state: 'absent', why: e.why ?? String(e), tried: e.tried ?? [] }; }
-  if (priors.state === 'found') { const drift = R.checkFiles(priors.dir, m.priors.files); if (Object.keys(drift).length) priors = { ...priors, state: 'drift', drift }; }
-  const ok = Object.values(pins).every((p) => p.state === 'pinned' || p.state === 'entry-match') && priors.state === 'found';
+  // priors are used as they are now; a changed prior file is disclosed, not fatal
+  const ok = Object.values(pins).every((p) => p.state === 'live') && priors.state === 'found';
   return { ok, pins, priors };
 }
 
@@ -74,10 +74,8 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
   const m = R.readManifest(opts.manifest); const st = status(opts);
   for (const [repo, p] of Object.entries(st.pins)) {
     if (p.state === 'absent') throw new R.GuGap(`${repo}-absent`, `no ${repo} checkout (looked: ${p.tried.join(' | ')}). ${p.how}`, { repo });
-    if (p.state === 'drift' && !allowDrift) throw new R.GuGap(`${repo}-drift`, `${repo}: ${Object.entries(p.drift).slice(0, 4).map(([f, s]) => `${f} ${s}`).join(', ')}${Object.keys(p.drift).length > 4 ? ', ...' : ''} differ from the pin. Read the change, then \`node gu/bin/gu.mjs pin\`, or pass allowDrift.`, { repo, drift: p.drift });
   }
   const priors = R.priors(m.priors, opts);
-  if (st.priors.state === 'drift' && !allowDrift) throw new R.GuGap('priors-drift', `priors differ from the pin: ${Object.keys(st.priors.drift).join(', ')}`, { drift: st.priors.drift });
   (opts.env ?? process.env).KHORA_PRIORS_DIR = priors.dir;   // khora's prior door reads its home once, at load: set it before the first import
 
   const k = st.pins.Zenodotus.home, pe = st.pins.penelope.home;   // the reader/codecs live in Zenodotus

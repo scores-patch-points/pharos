@@ -52,7 +52,17 @@ try {
       : await gu.research({ text: fs.readFileSync(argv[1], 'utf8'), question: { text: q, qid: flag('--qid') ?? null, source: 'cli' }, verb: flag('--verb'), from: flag('--from') });
     out({ answer: r.answer, cost: r.cost, converged: r.converged, contested: !!r.contested, ties: r.ties, gap: r.gap ?? null, path: (r.path ?? []).map((s) => `${s.from} ${s.dir}${s.rel}${s.dir} ${s.to}`) });
     process.exit(0);
-  } else { console.error('usage: gu where | pin | ingest <file> | query -q ... | chat <file> [-q "..."] | research <file> -q "..." [--verb v] [--from e] | derive <file> --relation <lemma> [--giver <who>]   (--log <dir>, --allow-drift)'); process.exit(2); }
+  } else if (cmd === 'fold') {
+    const gu = await open(); const q = (flags('-q')[0]) ?? null;
+    const { theFold } = await import('../lib/the-fold.mjs');
+    let sources = [], text;
+    if (has('--web')) { const { retrieve } = await import('../lib/web.mjs'); const pages = await retrieve(q, { limit: Number(flag('--pages') ?? 3) }); sources = pages.map((p) => ({ name: p.title, text: p.text })); }
+    else if (argv[1]) { text = fs.readFileSync(argv[1], 'utf8'); sources = [{ name: argv[1], text }]; }
+    const assertion = (flag('--s') || flag('--o')) ? { s: flag('--s'), rel: flag('--verb'), o: flag('--o') } : null;
+    const r = await theFold({ dir: gu.state().log, sources, text, question: q, assertion, from: flag('--from'), verb: flag('--verb'), kind: flag('--kind') });
+    out({ asserted: r.asserted, contested: r.contested, reopened: r.reopened, answer: r.answer, corroboration: { sources: r.presentSources, instruments: r.instruments, singleInstrument: r.singleInstrument }, sources: r.sources });
+    process.exit(0);
+  } else { console.error('usage: gu where | pin | fold [-q ...] [--web|file] [--verb v --s x --o y] | ingest <file> | query -q ... | chat <file> [-q "..."] | research <file> -q "..." [--verb v] [--from e] | derive <file> --relation <lemma> [--giver <who>]   (--log <dir>, --allow-drift)'); process.exit(2); }
 } catch (e) {
   if (e instanceof GuGap) { console.error(JSON.stringify({ error: { code: e.code, message: e.why } })); process.exit(1); }
   throw e;

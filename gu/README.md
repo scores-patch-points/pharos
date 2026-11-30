@@ -70,3 +70,15 @@ Ablation (one scenario, EXPLORATORY, not a held-out result): with khora's `canon
 - **Priors home.** Zenodotus is the declared home (`derived-priors/read-priors`), but it does not hold these files; today they resolve to `janus/priors`. `KHORA_PRIORS_DIR` overrides. khora also reads `native/priors/parser-eng-ewt.json` through a symlink into janus.
 - **Janus's reasoning** (spiral, kinship) is not used: khora answers from its own fold. Mounting it needs janus's `pharos.json` pointer and is not needed to chat.
 - The log (`~/.pharos/gu` by default, `--log` moves it) holds hashes and counts of the document, never its words.
+
+## The Fold — the one pipeline
+
+`gu fold` is The Fold: **khora reads** each source into EOT through the codec, **janus reasons**
+(cues → readings → facts), the ant swarm attests across independent eyes and sources with a
+measured null, and **penelope judges** — asserting only when the evidence beats the null across
+sources with no contradiction, otherwise **reopening** it. Every stage is written to pharos by
+its owner; the spoken assertion is only the last entry.
+
+```
+gu fold -q "Which novelist wrote under Currer Bell?" --verb write --kind novelist --s "charlotte brontë" --o "jane eyre" --from "currer bell" --web
+```

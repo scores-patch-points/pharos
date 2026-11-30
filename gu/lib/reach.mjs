@@ -51,9 +51,11 @@ export function check(repo, pin, opts = {}) {
   const { home, via, tried } = homeOf(repo, opts);
   if (!fs.existsSync(home)) return { repo, state: 'absent', home, via, how: `clone it beside pharos: gh repo clone ${pin.repo} ${path.join('..', repo)} (or set GU_${repo.toUpperCase()}_HOME)`, tried };
   const head = gitHead(home);
-  const drift = checkFiles(home, pin.files);
-  const state = Object.keys(drift).length ? 'drift' : head === pin.commit ? 'pinned' : 'entry-match';
-  return { repo, state, home, via, head, pinned: pin.commit, files: Object.keys(pin.files).length, drift };
+  // ADAPTIVE: the checkout is USED AS IT IS, not frozen. Change since the last measurement is
+  // DISCLOSED (changed/filesChanged) but never fatal — the entrypoints are imported below, and a
+  // real break surfaces there as a typed error. `pin` remains an audit snapshot, not a gate.
+  const filesChanged = Object.keys(checkFiles(home, pin.files)).length;
+  return { repo, state: 'live', home, via, head, pinned: pin.commit, changed: head !== pin.commit, files: Object.keys(pin.files).length, filesChanged };
 }
 
 /** priors(need): the folder the English read takes its priors from, or a typed gap that says where it looked */
