@@ -6,11 +6,12 @@ import * as P from '../../lib/pharos.mjs';
 import { edgesFromRead } from './read-edges.mjs';
 import { swarm } from './swarm.mjs';
 import { research } from './research.mjs';
+import { materialize, scriptOf, translateText, oracle } from './senses.mjs';
 const RD = new URL('../../../Zenodotus/native/reading.js', import.meta.url);
 const EOT = new URL('../../../Zenodotus/native/kernel/eot-rich.js', import.meta.url);
 const RF = new URL('../../../janus/native/organs/reasoning-flow.js', import.meta.url);
 const PEN = new URL('../../../penelope/organs/converse.mjs', import.meta.url);
-const KINDS = { 'relation': 'CON·Figure', 'reading-cue': 'SYN·Figure', 'reading': 'SYN·Pattern', 'eye': 'EVA·Figure', 'verdict': 'EVA·Figure', 'conv-say': 'REC·Pattern', 'conv-rec': 'REC·Pattern' };
+const KINDS = { 'sense': 'EVA·Figure', 'relation': 'CON·Figure', 'reading-cue': 'SYN·Figure', 'reading': 'SYN·Pattern', 'eye': 'EVA·Figure', 'verdict': 'EVA·Figure', 'conv-say': 'REC·Pattern', 'conv-rec': 'REC·Pattern' };
 const q = (fn) => { try { return fn(); } catch { return null; } };
 
 // trails that will not let a negation cue go idle: ignoring Polarity=Neg is unsound, so its
@@ -37,7 +38,12 @@ export async function pipeline({ dir, text, sources, question, assertion, from, 
   const per = [];
   for (const src of srcs) {
     const name = src.name ?? `doc${per.length}`; const dAddr = `doc:${name}`;
-    const w = await readDocument(String(src.text ?? ''), { language: 'en', rows: true, minCharacters: 1 });
+    // TIER 3 intake: media -> OCR/ASR/PDF; a non-Latin source -> translate. Typed gap if the tool is absent.
+    let srcText = src.text, senseUsed = 'text';
+    if (!srcText && src.path) { const mz = await materialize(src); if (mz.gap) { q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'sense', addr: `sense:${name}`, body: mz })); per.push({ name, edges: [], support: 0, nullSupport: 0, total: 0, negated: false, hypothetical: false, ofRead: [], present: false, attesting: [], gap: mz.gap }); continue; } srcText = mz.text; senseUsed = mz.sense; }
+    if (srcText && scriptOf(srcText) !== 'Latin') { try { srcText = await translateText(srcText); senseUsed = 'translation'; } catch (e) { q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'sense', addr: `sense:${name}`, body: { gap: e.gap ?? 'translate_failed', why: e.why ?? String(e) } })); } }
+    const w = await readDocument(String(srcText ?? ''), { language: 'en', rows: true, minCharacters: 1 });
+    q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'sense', addr: `sense:${name}`, body: { sense: senseUsed, source: name } }));
     const readQ = q(() => P.weave(hk, { cell: 'INS·Figure', kind: 'read', addr: dAddr, body: { source: name, sentences: (w.sentences ?? []).length }, of: [] }));
     const ofRead = readQ?.id ? [readQ.id] : [];
     let negated = false, hypothetical = false; const readingKinds = [];
@@ -87,7 +93,7 @@ export async function pipeline({ dir, text, sources, question, assertion, from, 
   const instruments = [...new Set(per.flatMap((p) => p.attesting ?? []))];   // independent INSTRUMENTS, not just sources
   const singleInstrument = instruments.length <= 1 && presentSrcs.length > 0;
   const ofAll = per.flatMap((p) => p.ofRead);
-  q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'verdict', addr: `verdict:${(question ?? '').slice(0, 20)}`, body: { answer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, nullSupport: p.nullSupport, negated: p.negated })), penelope: pen.verdict, corroboration: { presentSources: presentSrcs.length, of: per.length, independentInstruments: instruments.length, instruments, singleInstrument, negatingSources: negSrcs.length }, contested, asserted }, of: ofAll }));
+  q(() => P.weave(hp, { cell: 'EVA·Figure', kind: 'verdict', addr: `verdict:${(question ?? '').slice(0, 20)}`, body: { answer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, nullSupport: p.nullSupport, negated: p.negated })), penelope: pen.verdict, correspondence: oracle().status, corroboration: { presentSources: presentSrcs.length, of: per.length, independentInstruments: instruments.length, instruments, singleInstrument, negatingSources: negSrcs.length }, contested, asserted }, of: ofAll }));
   if (asserted) q(() => P.weave(hp, { cell: 'REC·Pattern', kind: 'conv-say', addr: `say:${(question ?? '').slice(0, 20)}`, body: { answer: r.answer, sources: presentSrcs, spoken: true }, of: ofAll }));
   else q(() => P.weave(hp, { cell: 'REC·Pattern', kind: 'conv-rec', addr: `reopen:${(question ?? '').slice(0, 20)}`, body: { open: true, reason: contested ? 'contradiction' : negSrcs.length ? 'negated' : !penStated ? 'penelope_none' : 'no_signal', presentSources: presentSrcs.length, answer: r.answer ?? null }, of: ofAll }));
 

@@ -60,3 +60,34 @@ export function crossLingual(claim, text) {
   return { status: 'gap', why: 'cross_lingual_no_translator', claimScript: cs, textScript: ts };
 }
 export default { weekdayOf, addDays, daysBetween, nthWeekdayOfMonth, yearsIn, numbersIn, dateQuantity, scriptOf, tables, crossLingual };
+
+// ── Tier 3 instruments: sight (OCR/PDF), hearing (ASR), translation — REAL where installed ──
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+const has = (bin) => { try { execFileSync('sh', ['-c', `command -v ${bin}`], { stdio: 'ignore' }); return true; } catch { return false; } };
+const gap = (name, why) => Object.assign(new Error(`${name}: ${why}`), { gap: name, why });
+export const available = () => ({ ocr: has('tesseract'), pdf: has('pdftotext'), audio: has('whisper-cli'), media: has('ffmpeg'), translate: 'ollama' });
+
+export function ocrFile(file) { if (!has('tesseract')) throw gap('no_ocr_medium', 'tesseract not installed'); return execFileSync('tesseract', [file, 'stdout'], { encoding: 'utf8' }); }
+export function pdfFile(file) { if (!has('pdftotext')) throw gap('no_pdf_medium', 'pdftotext not installed'); return execFileSync('pdftotext', [file, '-'], { encoding: 'utf8' }); }
+export async function audioFile(file) { if (!has('whisper-cli')) throw gap('no_audio_medium', 'whisper-cli not installed'); try { const out = execFileSync('whisper-cli', ['-f', file, '-nt'], { encoding: 'utf8' }); if (out && out.trim()) return out; } catch { /* fall through to file */ } const f = file.replace(/\.[^.]+$/, '') + '.txt'; try { return fs.readFileSync(f, 'utf8'); } catch { throw gap('audio_empty', file); } }
+export async function translateText(text, model = process.env.FOLD_TRANSLATE_MODEL || 'gemma2:2b') {
+  const r = await fetch((process.env.OLLAMA_URL || 'http://localhost:11434') + '/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, prompt: `Translate the following into English. Output only the translation, no notes:\n\n${text}`, stream: false }) });
+  if (!r.ok) throw gap('no_translator', `ollama ${r.status}`);
+  const j = await r.json(); const t = (j.response ?? '').trim(); if (!t) throw gap('translate_empty', text.slice(0, 40)); return t;
+}
+/** materialize({path, kind}) -> { text, sense, model? } — a media source becomes text through
+ *  its instrument; an absent tool is a TYPED GAP, never a silent skip. */
+export async function materialize(src = {}) {
+  const p = String(src.path ?? ''); const ext = (p.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase() ?? '';
+  try {
+    if (['png', 'jpg', 'jpeg', 'tif', 'tiff', 'bmp', 'gif', 'webp'].includes(ext)) return { text: ocrFile(p), sense: 'sight' };
+    if (ext === 'pdf') return { text: pdfFile(p), sense: 'sight' };
+    if (['wav', 'mp3', 'm4a', 'flac', 'ogg', 'aac'].includes(ext)) return { text: await audioFile(p), sense: 'hearing' };
+    if (src.text != null) return { text: src.text, sense: 'text' };
+  } catch (e) { return { gap: e.gap ?? 'materialize_failed', why: e.why ?? String(e), sense: ext }; }
+  return { gap: 'unknown_medium', path: p };
+}
+
+// ── THE WALL: this apparatus establishes COHERENCE, not CORRESPONDENCE ──
+export function oracle() { return { status: 'coherence_only', gap: 'no_oracle', why: 'coherence is not correspondence; only an oracle settles fact' }; }

@@ -102,7 +102,7 @@ export default { buildGraph, compose, research, normNode, memberOf, induceConcep
 export function induceConcepts(edges = []) {
   const byRel = new Map();
   const slot = (r) => { if (!byRel.has(r)) byRel.set(r, { subj: new Set(), obj: new Set() }); return byRel.get(r); };
-  for (const e of edges) { const r = norm(e.family ?? e.rel), s = norm(e.s), o = norm(e.o); if (!r || !s || !o) continue; const x = slot(r); x.subj.add(s); x.obj.add(o); }
+  for (const e of edges) { const r = norm(e.rel), s = norm(e.s), o = norm(e.o); if (!r || !s || !o) continue; const x = slot(r); x.subj.add(s); x.obj.add(o); }
   const out = [];
   for (const [r, { subj, obj }] of byRel) {
     out.push({ kind: `${r}-subject`, members: [...subj], basis: `subject of ${r}` });
