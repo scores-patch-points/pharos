@@ -42,8 +42,8 @@ try {
     out(await gu.ingest({ text, source: argv[1] })); process.exit(0);
   } else if (cmd === 'query') {
     const gu = await open(); const q = (flags('-q')[0]) ?? null;
-    const r = await gu.query({ question: q, verb: flag('--verb'), from: flag('--from') });
-    out({ answer: r.answer, cost: r.cost, converged: r.converged, contested: !!r.contested, ties: r.ties, path: (r.path ?? []).map((s) => `${s.from} ${s.dir}${s.rel}${s.dir} ${s.to}`) });
+    const r = await gu.query({ question: q, verb: flag('--verb'), from: flag('--from'), kind: flag('--kind'), smell: has('--smell') });
+    out({ answer: r.answer, cost: r.cost, converged: r.converged, contested: !!r.contested, ties: r.ties, smell: r.smell ?? null, path: (r.path ?? []).map((s) => `${s.from} ${s.dir}${s.rel}${s.dir} ${s.to}`) });
     process.exit(0);
   } else if (cmd === 'research' && (argv[1] || has('--web'))) {
     const gu = await open(); const q = (flags('-q')[0]) ?? null;

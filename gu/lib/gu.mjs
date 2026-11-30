@@ -200,11 +200,18 @@ export async function openGu({ log = 'gu', dir = undefined, writer = 'gu', allow
     },
     /** query({ question, verb, from }) -> answer over WHAT IS IN THE LOG. Folds the
      *  ingested facts + concepts and runs the join/converge. No reading. */
-    async query({ question, verb = null, from = null } = {}) {
+    async query({ question, verb = null, from = null, kind = null, smell = false } = {}) {
       const entries = P.fold(h).entries;
-      const edges = entries.filter((e) => e.kind === 'fact').map((e) => ({ s: e.body.s, rel: e.body.rel, o: e.body.o }));
+      let edges = entries.filter((e) => e.kind === 'fact').map((e) => ({ s: e.body.s, rel: e.body.rel, o: e.body.o }));
       const concepts = entries.filter((e) => e.cell === 'INS·Pattern').map((e) => ({ kind: e.kind, members: e.body?.members ?? [] }));
-      return runResearch({ dir: h.dir, question: { qid: null, text: question, verb, from: from ?? knownEntity(question), source: 'query' }, evidence: edges, concepts });
+      let smellInfo = null;
+      if (smell && edges.length) {                       // semantic smell: keep what the question smells like
+        const { rank } = await import('./smell.mjs');
+        const r = await rank(question, edges, { textOf: (f) => `${f.s} ${String(f.rel).replace(/_/g, ' ')} ${f.o}` });
+        edges = r.keep; smellInfo = { bar: r.bar, kept: r.keep.length, of: r.scored.length };
+      }
+      const res = runResearch({ dir: h.dir, question: { qid: null, text: question, verb, from: from ?? knownEntity(question), source: 'query' }, evidence: edges, concepts });
+      return smellInfo ? { ...res, smell: smellInfo } : res;
     },
   };
 }
