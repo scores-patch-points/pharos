@@ -134,5 +134,23 @@ export async function materialize(src = {}) {
   return { gap: 'unknown_medium', path: p };
 }
 
+/** translateWord(word, {from,to}) -> { surface, node, lang } | { gap }
+ *  A word -> its lemma node -> a link:translation to a node in `to` -> that node's own surface in `to`.
+ *  This is the hyperlexicon speaking another language; a missing link is a typed gap, never invented. */
+export async function translateWord(word, { from = 'en', to = 'en' } = {}) {
+  const H = await hyperlexiconStore();
+  if (!H) return { gap: 'hyperlexicon-absent' };
+  const written = H.answer({ op: 'names', surfaces: [String(word)], lang: from })?.surfaces?.[word]?.written ?? [];
+  for (const r of written.filter((x) => x.kind === 'lemma')) {
+    for (const l of H.answer({ op: 'relations', id: r.node })?.links ?? []) {
+      if (l.kind !== 'link:translation' || l.lang !== to) continue;
+      const sf = H.answer({ op: 'surfaces', id: l.to, lang: to })?.surfaces ?? [];
+      const lemma = sf.find((x) => x.kind === 'lemma') ?? sf[0];
+      if (lemma) return { surface: lemma.surface, node: l.to, lang: to };
+    }
+  }
+  return { gap: 'no_translation_link', word, to };
+}
+
 // ── THE WALL: this apparatus establishes COHERENCE, not CORRESPONDENCE ──
 export function oracle() { return { status: 'coherence_only', gap: 'no_oracle', why: 'coherence is not correspondence; only an oracle settles fact' }; }

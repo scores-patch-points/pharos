@@ -6,7 +6,7 @@ import * as P from '../../lib/pharos.mjs';
 import { edgesFromRead } from './read-edges.mjs';
 import { swarm } from './swarm.mjs';
 import { research } from './research.mjs';
-import { materialize, scriptOf, hyperlexiconTranslate, oracle } from './senses.mjs';
+import { materialize, scriptOf, hyperlexiconTranslate, translateWord, oracle } from './senses.mjs';
 const RD = new URL('../../../Zenodotus/native/reading.js', import.meta.url);
 const EOT = new URL('../../../Zenodotus/native/kernel/eot-rich.js', import.meta.url);
 const RF = new URL('../../../janus/native/organs/reasoning-flow.js', import.meta.url);
@@ -24,7 +24,7 @@ function negationTrails(makeTrails) {
   return t;
 }
 
-export async function pipeline({ dir, text, sources, question, assertion, from, verb = null, kind = null } = {}) {
+export async function pipeline({ dir, text, sources, question, assertion, from, verb = null, kind = null, language = null } = {}) {
   process.env.PHAROS = dir;
   const hk = P.open('pipeline', { dir, writer: 'khora' });
   const hj = P.open('pipeline', { dir, writer: 'janus' });
@@ -115,6 +115,15 @@ export async function pipeline({ dir, text, sources, question, assertion, from, 
   if (asserted) q(() => P.weave(hp, { cell: 'REC·Pattern', kind: 'conv-say', addr: `say:${(question ?? '').slice(0, 20)}`, body: { answer: r.answer, sources: presentSrcs, spoken: true }, of: ofAll }));
   else q(() => P.weave(hp, { cell: 'REC·Pattern', kind: 'conv-rec', addr: `reopen:${(question ?? '').slice(0, 20)}`, body: { open: true, reason: contested ? 'contradiction' : negSrcs.length ? 'negated' : !penStated ? 'penelope_none' : 'no_signal', presentSources: presentSrcs.length, answer: r.answer ?? null }, of: ofAll }));
 
-  return { asserted, contested, reopened: !asserted, penelope: pen.verdict, answer: asserted ? r.answer : null, looseAnswer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, nullSupport: p.nullSupport, total: p.total, negated: p.negated, present: p.present })), presentSources: presentSrcs.length, instruments, singleInstrument };
+  // RESPOND IN ANY LANGUAGE: translate the predicate over link:translation and keep the names.
+  let spoken = null, translation = null;
+  if (language) {
+    const sep = ['cmn', 'zh', 'ja', 'ko', 'th', 'yue'].includes(language) ? '' : ' ';
+    const pred = assertion?.rel ? await translateWord(assertion.rel, { from: 'en', to: language }) : { gap: 'no_predicate' };
+    const parts = [assertion?.s, pred.surface ?? null, assertion?.o].filter(Boolean);
+    spoken = { language, text: parts.join(sep), predicate: pred, answer: r.answer ?? null };
+    translation = { language, predicate: pred };
+  }
+  return { asserted, contested, reopened: !asserted, spoken, translation, language,  penelope: pen.verdict, answer: asserted ? r.answer : null, looseAnswer: r.answer ?? null, sources: per.map((p) => ({ name: p.name, support: p.support, nullSupport: p.nullSupport, total: p.total, negated: p.negated, present: p.present })), presentSources: presentSrcs.length, instruments, singleInstrument };
 }
 export default { pipeline };

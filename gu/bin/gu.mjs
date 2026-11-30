@@ -59,10 +59,10 @@ try {
     if (has('--web')) { const { retrieve } = await import('../lib/web.mjs'); const pages = await retrieve(q, { limit: Number(flag('--pages') ?? 3) }); sources = pages.map((p) => ({ name: p.title, text: p.text })); }
     else if (argv[1]) { text = fs.readFileSync(argv[1], 'utf8'); sources = [{ name: argv[1], text }]; }
     const assertion = (flag('--s') || flag('--o')) ? { s: flag('--s'), rel: flag('--verb'), o: flag('--o') } : null;
-    const r = await theFold({ dir: gu.state().log, sources, text, question: q, assertion, from: flag('--from'), verb: flag('--verb'), kind: flag('--kind') });
-    out({ asserted: r.asserted, contested: r.contested, reopened: r.reopened, answer: r.answer, corroboration: { sources: r.presentSources, instruments: r.instruments, singleInstrument: r.singleInstrument }, sources: r.sources });
+    const r = await theFold({ dir: gu.state().log, sources, text, question: q, assertion, from: flag('--from'), verb: flag('--verb'), kind: flag('--kind'), language: flag('--lang') });
+    out({ asserted: r.asserted, contested: r.contested, reopened: r.reopened, answer: r.answer, ...(r.spoken ? { language: r.spoken.language, spoken: r.spoken.text, predicate: r.spoken.predicate?.surface ?? r.spoken.predicate?.gap ?? null } : {}), corroboration: { sources: r.presentSources, instruments: r.instruments, singleInstrument: r.singleInstrument }, sources: r.sources });
     process.exit(0);
-  } else { console.error('usage: gu where | pin | fold [-q ...] [--web|file] [--verb v --s x --o y] | ingest <file> | query -q ... | chat <file> [-q "..."] | research <file> -q "..." [--verb v] [--from e] | derive <file> --relation <lemma> [--giver <who>]   (--log <dir>, --allow-drift)'); process.exit(2); }
+  } else { console.error('usage: gu where | pin | fold [-q ...] [--web|file] [--verb v --s x --o y] [--lang code] | ingest <file> | query -q ... | chat <file> [-q "..."] | research <file> -q "..." [--verb v] [--from e] | derive <file> --relation <lemma> [--giver <who>]   (--log <dir>, --allow-drift)'); process.exit(2); }
 } catch (e) {
   if (e instanceof GuGap) { console.error(JSON.stringify({ error: { code: e.code, message: e.why } })); process.exit(1); }
   throw e;
