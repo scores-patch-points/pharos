@@ -9,7 +9,7 @@
     "pharos": "bin/pharos.mjs"
   },
   "scripts": {
-    "test": "node bin/pharos.mjs rules > /dev/null",
+    "test": "node bin/pharos.mjs rules > /dev/null && node --test test/*.test.mjs",
     "ui": "node ui/serve.mjs"
   },
   "engines": {
