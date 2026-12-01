@@ -127,6 +127,7 @@ npm test
 ```
 
 - `lib/pharos.mjs`: the whole API (open, weave, ground, watch, fold, merge, frame, status, install, undo).
+- `lib/region.mjs`: the regional null (`normalRate`, `normalQuantile`, `quantile`, `DRAWS`). What is normal here, measured, never assumed: a region is compared with the next region out by same-size draws without replacement and is its own normal only when more extreme than every draw; otherwise the walk expands. A difference makes a difference when it is a difference against the difference of its regional null. Pure, seeded from the question's key, no dependencies.
 - `bin/pharos.mjs`: CLI over the API and the door verbs. The legacy `install <repoDir>` and `undo <repoDir>` still work (they act at once, with no dry run, and their pointer records the library's absolute path; they pass the same protected-place guard as a door target); `install <door|all>` is the door command when the argument is a door id or `all` (a directory literally named like a door needs `./`).
 - `install/`: the installer core (guard, journal, runner). `doors/`: one folder per door, each with `door.json` (what it touches) and `door.mjs`.
 - `tools/ignorance.mjs`: finds reaches into rostered siblings; the roster is always supplied by the caller.
