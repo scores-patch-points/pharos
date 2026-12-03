@@ -7,6 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { Tail } from '../lib/sig.mjs';
 import { open, weave, fold, merge, entries, status, canonical, entryId, convertFile, exportJsonl, putBlob, getBlob, phbRecords, phbBackward, askHeads, heads } from '../lib/pharos.mjs';
 
 const tmp = (p = 'b-') => fs.mkdtempSync(path.join(os.tmpdir(), 'pharos-bin-' + p));
@@ -229,3 +230,37 @@ test('S2 damage met on the way falls back to the full view, saying so', () => {
   assert.ok(g.fallback, 'a broken record is met on the way in and the answer says it fell back');
   assert.deepEqual(g.heads, heads(R, 'y', 'INS·Figure'));
 });
+
+test('codings 3 and 4: a key said many times is kept once per file, and every entry comes back byte for byte, across a torn end too', () => {
+  const dir = tmp('k-'), h = fresh('a', dir), long = JSON.stringify(['Past', 'a "claim" with \\ and ü', 'e'.repeat(64)]);
+  const first = note(h, `claim:${long}`, { key: long, note: `said ${long}`, nested: [{ key: long }] });
+  note(h, `claim:${long}`, { key: long, n: 2 }, { of: [first.id], basis: { from: 'f'.repeat(64) } });
+  fs.appendFileSync(h.file, Buffer.from([1, 99, 3])); // a torn record
+  note(h, 'other', { key: long, n: 3 });
+  note(h, 'short', { key: '', n: 4 });
+  const reader = open('t', { dir, writer: 'r', frame: false }), mine = entries(reader).filter((e) => e.kind === 'note');
+  assert.equal(mine.length, 4);
+  assert.equal(mine[2].body.key, long);
+  assert.equal(phbRecords(fs.readFileSync(h.file)).records.filter((r) => r.kind === 3).length, 1);
+  const j = path.join(tmp(), 'out.jsonl'); convertFile(h.file, j);
+  const b = j.replace('.jsonl', '.phb'); convertFile(j, b); const j2 = path.join(tmp(), 'again.jsonl'); convertFile(b, j2);
+  assert.equal(fs.readFileSync(j2, 'utf8'), fs.readFileSync(j, 'utf8'));
+  assert.deepEqual(askHeads(reader, `claim:${long}`, 'INS·Figure').heads, heads(reader, `claim:${long}`, 'INS·Figure'));
+});
+
+test('binary is what a writer writes unless lines of text are asked for; the watcher and the query tool read it beside text', async () => {
+  const was = process.env.PHAROS_FORMAT; delete process.env.PHAROS_FORMAT;
+  const dir = tmp('d-'), h = open('t', { dir, writer: 'a' });
+  if (was !== undefined) process.env.PHAROS_FORMAT = was;
+  assert.deepEqual(fs.readdirSync(dir), ['a.phb']);
+  weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: 'kind:note', body: { name: 'note', cell: 'INS·Figure' } });
+  const old = open('t', { dir, writer: 'b', format: 'jsonl' }); note(old, 'q', 1);
+  let seen = []; const tail = new Tail(dir, { onLine: (l) => seen.push(JSON.parse(l).id), reset: () => { seen = []; } });
+  tail.advance(); note(h, 'p', { key: 'a key', n: 2 }); tail.advance();
+  assert.deepEqual([...seen].sort(), ids(h).sort());
+  const { LibSource } = await import('../eoql/src/adapters/lib.mjs'), F = await import('../eoql/src/formats/index.mjs');
+  assert.deepEqual(new LibSource(`lib:${dir}`, dir, false)._load().items.map((x) => x.e.id).sort(), ids(h).sort());
+  const dec = F.decodeLocation({ fmt: 'jsonl', location: dir });
+  assert.deepEqual([...dec.files.values()].flat().map((l) => l.e.id).sort(), ids(h).sort());
+});
+

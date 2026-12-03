@@ -1,4 +1,5 @@
 // formats/index.mjs: nine decoders, nine encoders, `convert`, `dump`, `replay`, `importFrom` (SPEC 4.6, 6, 7.1).
+import { fileEntries } from '../../../lib/pharos.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -37,7 +38,13 @@ function linesOfText(dec, file, text) {
 function decodeJsonl(loc) {
   if (!exists(loc)) throw new EoqlError('E_SOURCE', `does not exist: ${loc}`);
   const dec = mkDecoded('jsonl', 'entries');
-  if (isDir(loc)) { for (const f of fs.readdirSync(loc).filter((x) => x.endsWith('.jsonl')).sort()) { dec.files.set(f.slice(0, -6), []); linesOfText(dec, f.slice(0, -6), readText(path.join(loc, f))); } } else { const n = path.basename(loc).replace(/\.jsonl$/, ''); dec.files.set(n, []); linesOfText(dec, n, readText(loc)); }
+  const lane = (file) => { // a binary lane is read through pharos and given as the lines it stands for
+    const n = path.basename(file).replace(/\.(jsonl|phb)$/, ''), text = file.endsWith('.phb') ? fileEntries(file).entries.map((e) => canonical(e) + '\n').join('') : readText(file);
+    if (file.endsWith('.phb') && !text) return; // blobs only
+    if (!dec.files.has(n)) dec.files.set(n, []);
+    linesOfText(dec, n, text);
+  };
+  if (isDir(loc)) { for (const f of fs.readdirSync(loc).filter((x) => /\.(jsonl|phb)$/.test(x)).sort()) lane(path.join(loc, f)); } else lane(loc);
   return dec;
 }
 function decodeBlocks(loc) {
