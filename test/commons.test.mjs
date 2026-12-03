@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import * as P from '../lib/pharos.mjs';
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'commons-'));
+function world() { const dir = tmp(), who = (w) => P.open('c', { dir, writer: w });
+  const k = who('khora'); if (!P.entries(k).some((e) => e.kind === 'frame')) P.weave(k, { cell: 'NUL·Ground', kind: 'frame', addr: 'frame', body: {} });
+  P.weave(k, { cell: 'DEF·Figure', kind: 'kind', addr: 'kind:seen', body: { name: 'seen', cell: 'SIG·Figure' } });
+  P.weave(k, { cell: 'DEF·Figure', kind: 'kind', addr: 'kind:link', body: { name: 'link', cell: 'CON·Figure' } });
+  return { dir, khora: k, janus: who('janus'), chat: who('khora-chat') }; }
+const rule = { name: 'domains', may: { khora: ['Existence'], janus: ['Structure'] }, ladder: ['warn', 'refuse'] };
+const seen = (n) => ({ cell: 'SIG·Figure', kind: 'seen', addr: `s:${n}`, body: { n } }), link = (n) => ({ cell: 'CON·Figure', kind: 'link', addr: `l:${n}`, body: { n } });
+const violations = (h) => P.entries(h).filter((e) => e.kind === 'commons.violation');
+
+test('a log with no proposal is untouched', () => { const w = world(); P.weaveMany(w.khora, [link(1)]); assert.equal(violations(w.khora).length, 0); });
+test('a rule binds only once everyone it binds has assented', () => { const w = world(), r = P.propose(w.khora, rule);
+  P.weave(w.khora, link(1)); assert.equal(violations(w.khora).length, 0, 'not yet in force');
+  P.answer(w.janus, 'assent', r.id); P.weave(w.khora, link(2)); assert.equal(violations(w.khora).length, 1); });
+test('sanctions graduate, on the bulk path too; the batch is all or nothing', () => { const w = world(), r = P.propose(w.khora, rule); P.answer(w.janus, 'assent', r.id);
+  P.weaveMany(w.khora, [link(1)]); assert.equal(violations(w.khora)[0].body.action, 'warn');
+  assert.throws(() => P.weaveMany(w.khora, [seen(2), link(3)]), /refused by the commons/);
+  assert.equal(P.entries(w.khora).filter((e) => e.addr === 's:2').length, 0); });
+test('a writer outside the boundary, a second frame and a wrong cell are caught', () => { const w = world(), r = P.propose(w.khora, { ...rule, ladder: ['refuse'] }); P.answer(w.janus, 'assent', r.id);
+  assert.throws(() => P.weave(w.chat, seen(1)), /outside the boundary/);
+  assert.throws(() => P.weaveMany(w.khora, [{ cell: 'NUL·Ground', kind: 'frame', addr: 'f2', body: {} }]), /second frame/);
+  assert.throws(() => P.weaveMany(w.khora, [{ ...seen(4), cell: 'INS·Figure' }]), /declared at SIG·Figure/); });
+test('a contested violation does not count until another participant upholds it', () => { const w = world(), r = P.propose(w.khora, rule); P.answer(w.janus, 'assent', r.id);
+  P.weave(w.khora, link(1)); const v = violations(w.khora)[0]; P.answer(w.khora, 'contest', v.id, 'it was a mention');
+  P.weave(w.khora, link(2)); assert.equal(violations(w.khora).at(-1).body.action, 'warn');
+  P.answer(w.janus, 'uphold', v.id); assert.throws(() => P.weave(w.khora, link(3)), /refused by the commons/); });
