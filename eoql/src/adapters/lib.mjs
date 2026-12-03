@@ -5,6 +5,10 @@ import { Source } from '../source.mjs';
 import { EoqlError } from '../errors.mjs';
 import { scanText } from '../jsonl.mjs';
 import { canonical } from '../util.mjs';
+import { fileEntries } from '../../../lib/pharos.mjs';
+
+// a writer's lane is `<writer>.jsonl` (lines of text) or `<writer>.phb` (pharos's binary form, which also holds blobs)
+const LANE = /\.(jsonl|phb)$/;
 
 function buildIndex(items) {
   const byId = new Map(); const byAddr = new Map();
@@ -25,8 +29,8 @@ export class LibSource extends Source {
     if (!single && !st.isDirectory()) throw new EoqlError('E_SOURCE', `not a directory: ${target}`);
   }
   _files() {
-    if (this.single) return [{ name: path.basename(this.target).replace(/\.jsonl$/, ''), abs: this.target }];
-    return fs.readdirSync(this.target).filter((f) => f.endsWith('.jsonl')).sort().map((f) => ({ name: f.slice(0, -6), abs: path.join(this.target, f) }));
+    if (this.single) return [{ name: path.basename(this.target).replace(LANE, ''), abs: this.target }];
+    return fs.readdirSync(this.target).filter((f) => LANE.test(f)).sort().map((f) => ({ name: f.replace(LANE, ''), abs: path.join(this.target, f) }));
   }
   _load() {
     const files = this._files();
@@ -38,8 +42,10 @@ export class LibSource extends Source {
     for (const f of stats) {
       let buf;
       try { buf = fs.readFileSync(f.abs); } catch (e) { continue; }
-      bytes += buf.length; fileNames.push(f.name);
-      const { lines } = scanText(buf.toString('utf8'));
+      bytes += buf.length; if (!fileNames.includes(f.name)) fileNames.push(f.name);
+      let lines;
+      if (f.abs.endsWith('.phb')) { const r = fileEntries(f.abs); lines = [...r.entries.map((e) => ({ e })), ...r.corrupt.map((c) => ({ n: c.offset, reason: c.reason }))]; }
+      else lines = scanText(buf.toString('utf8')).lines;
       for (const l of lines) {
         records++;
         if (l.e) { if (!seen.has(l.e.id)) { seen.add(l.e.id); items.push({ e: l.e, file: f.name }); } } else if (l.torn) torn.push({ file: f.name, line: l.n, reason: l.reason }); else corrupt.push({ file: f.name, line: l.n, reason: l.reason });
