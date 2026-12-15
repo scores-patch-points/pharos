@@ -1,0 +1,97 @@
+[
+ {
+  "rule": "escape",
+  "file": "gu/lib/falsify.mjs",
+  "text": "const EOT = new URL('../../../Zenodotus/native/kernel/eot-rich.js', import.meta.url);"
+ },
+ {
+  "rule": "sibling",
+  "file": "gu/lib/falsify.mjs",
+  "text": "const EOT = new URL('../../../Zenodotus/native/kernel/eot-rich.js', import.meta.url);"
+ },
+ {
+  "rule": "escape",
+  "file": "gu/lib/falsify.mjs",
+  "text": "const RF = new URL('../../../janus/native/organs/reasoning-flow.js', import.meta.url);"
+ },
+ {
+  "rule": "sibling",
+  "file": "gu/lib/falsify.mjs",
+  "text": "const RF = new URL('../../../janus/native/organs/reasoning-flow.js', import.meta.url);"
+ },
+ {
+  "rule": "escape",
+  "file": "gu/lib/pipeline.mjs",
+  "text": "const RD = new URL('../../../Zenodotus/native/reading.js', import.meta.url);"
+ },
+ {
+  "rule": "sibling",
+  "file": "gu/lib/pipeline.mjs",
+  "text": "const RD = new URL('../../../Zenodotus/native/reading.js', import.meta.url);"
+ },
+ {
+  "rule": "escape",
+  "file": "gu/lib/pipeline.mjs",
+  "text": "const EOT = new URL('../../../Zenodotus/native/kernel/eot-rich.js', import.meta.url);"
+ },
+ {
+  "rule": "sibling",
+  "file": "gu/lib/pipeline.mjs",
+  "text": "const EOT = new URL('../../../Zenodotus/native/kernel/eot-rich.js', import.meta.url);"
+ },
+ {
+  "rule": "escape",
+  "file": "gu/lib/pipeline.mjs",
+  "text": "const RF = new URL('../../../janus/native/organs/reasoning-flow.js', import.meta.url);"
+ },
+ {
+  "rule": "sibling",
+  "file": "gu/lib/pipeline.mjs",
+  "text": "const RF = new URL('../../../janus/native/organs/reasoning-flow.js', import.meta.url);"
+ },
+ {
+  "rule": "escape",
+  "file": "gu/lib/pipeline.mjs",
+  "text": "const PEN = new URL('../../../penelope/organs/converse.mjs', import.meta.url);"
+ },
+ {
+  "rule": "sibling",
+  "file": "gu/lib/pipeline.mjs",
+  "text": "const PEN = new URL('../../../penelope/organs/converse.mjs', import.meta.url);"
+ },
+ {
+  "rule": "escape",
+  "file": "gu/lib/pipeline.mjs",
+  "text": "const { readClassicalChinese } = await import(new URL('../../../Zenodotus/native/adapters/text/classical-chinese-reader.mjs', import.meta.url).href);"
+ },
+ {
+  "rule": "sibling",
+  "file": "gu/lib/pipeline.mjs",
+  "text": "const { readClassicalChinese } = await import(new URL('../../../Zenodotus/native/adapters/text/classical-chinese-reader.mjs', import.meta.url).href);"
+ },
+ {
+  "rule": "escape",
+  "file": "gu/lib/senses.mjs",
+  "text": "try { const B = await import(new URL('../../../janus/native/organs/hyperlexicon/bin.mjs', import.meta.url).href); __hl = B.openHyperlexiconBin(dir); }"
+ },
+ {
+  "rule": "sibling",
+  "file": "gu/lib/senses.mjs",
+  "text": "try { const B = await import(new URL('../../../janus/native/organs/hyperlexicon/bin.mjs', import.meta.url).href); __hl = B.openHyperlexiconBin(dir); }"
+ },
+ {
+  "rule": "escape",
+  "file": "gu/lib/smell.mjs",
+  "text": "const EMBED = new URL('../../../Zenodotus/native/adapters/text/embed-personhood.js', import.meta.url);"
+ },
+ {
+  "rule": "sibling",
+  "file": "gu/lib/smell.mjs",
+  "text": "const EMBED = new URL('../../../Zenodotus/native/adapters/text/embed-personhood.js', import.meta.url);"
+ },
+ {
+  "rule": "escape",
+  "file": "lib/reach.mjs",
+  "text": "export const WORKSPACE_ROOT = process.env.PENELOPE_WORKSPACE ? path.resolve(process.env.PENELOPE_WORKSPACE) : path.resolve(REPO_ROOT, \"..\");"
+ }
+]
