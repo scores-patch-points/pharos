@@ -65,3 +65,11 @@ test('latestOf follows the rule the kind declares, and names the gap when there 
   assert.deepEqual(P.latestOf(h, { kind: 'l', addr: 'l-x' }).entries.map((e) => e.body.n), [2, 1]);
   assert.equal(P.latestOf(h, { kind: 'never', addr: 'a' }).gap, 'kind_undeclared');
 });
+
+test('a string that starts with U+FEFF comes back as written', () => {
+  const h = fresh();
+  P.weave(h, { cell: 'EVA·Figure', kind: 'note', addr: 'bom', body: { n: '﻿', s: '﻿word' } });
+  const again = P.open('t', { dir: h.dir, writer: 'other', frame: false });
+  assert.equal(P.fold(again).corrupt.length, 0);
+  assert.deepEqual(P.fold(again, { addr: 'bom' }).entries.map((e) => e.body), [{ n: '﻿', s: '﻿word' }]);
+});
