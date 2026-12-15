@@ -8,7 +8,7 @@ import * as I from '../lib/identity-node.mjs';
 import * as A from '../lib/access.mjs';
 import * as R from '../lib/recovery.mjs';
 import * as D from '../lib/durability.mjs';
-import { gate } from '../lib/gate.mjs';
+import { gate } from '../lib/bridge-gate.mjs';
 
 const note = (h, addr) => P.weave(h, { cell: 'INS·Figure', kind: 'note', addr, body: { a: addr } });
 

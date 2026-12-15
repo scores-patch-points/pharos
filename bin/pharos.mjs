@@ -6,6 +6,7 @@ import * as P from '../lib/pharos.mjs';
 import path from 'node:path';
 import { isDoorCommand, main as doorMain } from '../install/cli.mjs';
 import { checkTarget } from '../install/guard.mjs';
+import { gate, ack, rules as gateRules } from '../lib/gate.mjs';
 
 const USAGE = `pharos <command> [--name N] [--dir D] [--writer W]
   init                         open (creating the frame if new)
@@ -86,6 +87,9 @@ try {
   const h = (o = {}) => P.open(flags.name || 'default', { ...o, dir: flags.dir, writer: flags.writer || process.env.PHAROS_WRITER || `cli-${os.hostname().split('.')[0]}` });
   let out;
   switch (cmd) {
+    case 'gate': { if (!flags.target) throw new P.PharosError('USAGE', 'gate needs --target DIR'); out = gate(flags.target); console.log(JSON.stringify(out, null, 2)); process.exit(out.ok ? 0 : 1); }
+    case 'ack': if (!flags.target) throw new P.PharosError('USAGE', 'ack needs --target DIR'); out = ack(flags.target); break;
+    case 'rules': out = gateRules(); break;
     case 'init': out = P.status(h()); break;
     case 'weave':
       out = P.weave(h(), {
@@ -95,7 +99,7 @@ try {
         ...(flags.basis ? { basis: json(flags.basis, 'basis') } : {}),
       });
       break;
-    case 'fold': out = P.fold(h(), { cell: flags.cell, kind: flags.kind, addr: flags.addr, q: flags.q }); break;
+    case 'fold': out = P.fold(h(), { cell: flags.cell, grain: flags.grain, kind: flags.kind, addr: flags.addr, q: flags.q }); break;
     case 'ask': out = P.fold(h(), { q: flags.q || pos[1] || flags.question }); break;
     case 'status': out = P.status(h()); break;
     case 'export': { // JSON or JSONL folded out of the binary log; the log itself is not text
@@ -104,7 +108,7 @@ try {
         if (!flags.out) { process.stdout.write(P.exportAll(h({ frame: false }))); process.exit(0); }
         out = P.exportAll(h({ frame: false }), flags.out); break;
       }
-      const f = { cell: flags.cell, kind: flags.kind, addr: flags.addr, q: flags.q };
+      const f = { cell: flags.cell, grain: flags.grain, kind: flags.kind, addr: flags.addr, q: flags.q };
       if ((flags.format || 'jsonl') === 'jsonl') { process.stdout.write(P.toJSONL(h(), f)); process.exit(0); }
       if (flags.format !== 'json') throw new P.PharosError('USAGE', '--format must be json or jsonl');
       out = P.toJSON(h(), f); break;

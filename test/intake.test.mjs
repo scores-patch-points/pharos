@@ -8,7 +8,7 @@ import * as S from '../lib/sync.mjs';
 import * as L from '../lib/live.mjs';
 import * as I from '../lib/identity-node.mjs';
 import * as A from '../lib/access.mjs';
-import { gate } from '../lib/gate.mjs';
+import { gate } from '../lib/bridge-gate.mjs';
 import { quarantined, intake } from '../lib/intake.mjs';
 
 const F = P.open('space', { writer: 'founder', store: P.memoryStore() });

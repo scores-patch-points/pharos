@@ -6,7 +6,7 @@ import * as C from '../lib/carrier.mjs';
 import * as T from '../lib/transport.mjs';
 import * as I from '../lib/identity-node.mjs';
 import * as A from '../lib/access.mjs';
-import { gate } from '../lib/gate.mjs';
+import { gate } from '../lib/bridge-gate.mjs';
 
 // the founder writes the schema once (frame and kinds); members hold a copy so they can weave, but never publish it: declaring kinds is not a member's right
 const F = P.open('space', { writer: 'founder', store: P.memoryStore() });
