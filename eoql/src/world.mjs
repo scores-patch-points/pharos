@@ -273,7 +273,7 @@ export function rawRows(world) {
       if (open.length) ev.push({ reason: 'cut-open', where: `${slot.addr} ${slot.kind}`, ids: open.sort() });
       if (unres.length) { ev.unresolved = unres; ix.noteUnresolved(unres); }
     }
-    for (const c of health.corrupt) if (ix.corruptApplies(src, c, slot.addr)) { ev.push({ reason: 'corrupt-line', where: `${c.file}:${c.line}`, detail: c.reason }); }
+    for (const c of health.corrupt) if (ix.corruptApplies(src, c, slot.addr)) { ev.push({ reason: 'corrupt-line', where: `${c.file}:${c.line ?? '@' + c.offset}`, detail: c.reason }); }
     evCache.set(slot.id, ev);
     return ev;
   };

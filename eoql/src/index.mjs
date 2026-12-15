@@ -44,7 +44,7 @@ function checkWriterLane(source, writer) {
   try { if (!fs.statSync(dir).isDirectory()) return; names = fs.readdirSync(dir); } catch (e) { return; }
   const want = writer.toLowerCase();
   for (const n of names) {
-    const base = n.replace(/\.(jsonl|phb)$/, '');
+    const base = n.replace(/\.(jsonl|phr)$/, '');
     if (base !== writer && base.toLowerCase() === want) bad('differs only in case from an existing writer lane', { writer, existing: base });
   }
 }

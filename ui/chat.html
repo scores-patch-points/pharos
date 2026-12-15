@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>pharos chat</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 16px;background:#111;color:#eee}
+#log{display:flex;flex-direction:column;gap:8px;margin-bottom:16px;min-height:200px}
+.msg{padding:10px 14px;border-radius:12px;max-width:80%}
+.user{align-self:flex-end;background:#2563eb}
+.bot{align-self:flex-start;background:#374151;white-space:pre-wrap}
+form{display:flex;gap:8px}
+input{flex:1;padding:10px;border-radius:8px;border:1px solid #444;background:#222;color:#eee}
+button{padding:10px 16px;border-radius:8px;border:none;background:#10b981;color:#fff;cursor:pointer}
+.empty{color:#888;font-style:italic}
+</style></head><body>
+<h2>pharos — ask (no model)</h2>
+<div id="log"></div>
+<form id="f"><input id="q" placeholder="ask a question…" autofocus><button>send</button></form>
+<script>
+const log=document.getElementById('log');
+function bubble(text,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;log.appendChild(d);log.scrollTop=log.scrollHeight}
+async function ask(q){
+  bubble(q,'user');
+  const r=await fetch('/api/entries?q='+encodeURIComponent(q)+'&limit=5');
+  const j=await r.json();
+  if(!j.rows||!j.rows.length){bubble('No matching entries.','bot');return}
+  const text=j.rows.map(x=>`[${x.kind}] ${x.addr}\n${x.preview}`).join('\n\n');
+  bubble(text,'bot');
+}
+document.getElementById('f').onsubmit=e=>{e.preventDefault();const q=document.getElementById('q').value.trim();if(!q)return;document.getElementById('q').value='';ask(q)};
+</script></body></html>

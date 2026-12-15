@@ -1,5 +1,4 @@
 // formats/index.mjs: nine decoders, nine encoders, `convert`, `dump`, `replay`, `importFrom` (SPEC 4.6, 6, 7.1).
-import { fileEntries } from '../../../lib/pharos.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,6 +16,7 @@ import { SqliteSource, writeProjection } from '../adapters/sqlite.mjs';
 import { catalogRows, catalogColumns, relationNames, FIXED } from '../catalog.mjs';
 import { plain } from '../val.mjs';
 import { weaveOne, mergeEntries } from '../write.mjs';
+import { readPhr } from '../phr.mjs';
 import { Interp } from '../eval.mjs';
 import {
   FORMATS, PROFILES, RETENTION, ATTRS, parseSpec, mkDecoded, addLine, entryLine, invalidLine, sortedFiles, distinctItems, extraKeys, inventory, emptyInventory,
@@ -35,16 +35,23 @@ function linesOfText(dec, file, text) {
   const { lines } = scanText(text);
   for (const l of lines) addLine(dec, file, l.e ? entryLine(l.e, l.text) : invalidLine(l.text, l.torn ? 'torn last line' : l.reason));
 }
+// a pharos folder's binary stream (<writer>.phr): entries carried verbatim, damaged records recorded as invalid lines
+function linesOfPhr(dec, dir, name) {
+  const r = readPhr(dir, name);
+  for (const e of r.ents) addLine(dec, name, entryLine(e, canonical(e)));
+  for (const c of r.corrupt) addLine(dec, name, invalidLine(`<damaged record at @${c.offset}>`, c.reason));
+  if (r.torn) addLine(dec, name, invalidLine(`<torn tail at @${r.torn.offset}>`, 'torn last line'));
+}
 function decodeJsonl(loc) {
   if (!exists(loc)) throw new EoqlError('E_SOURCE', `does not exist: ${loc}`);
   const dec = mkDecoded('jsonl', 'entries');
-  const lane = (file) => { // a binary lane is read through pharos and given as the lines it stands for
-    const n = path.basename(file).replace(/\.(jsonl|phb)$/, ''), text = file.endsWith('.phb') ? fileEntries(file).entries.map((e) => canonical(e) + '\n').join('') : readText(file);
-    if (file.endsWith('.phb') && !text) return; // blobs only
-    if (!dec.files.has(n)) dec.files.set(n, []);
-    linesOfText(dec, n, text);
-  };
-  if (isDir(loc)) { for (const f of fs.readdirSync(loc).filter((x) => /\.(jsonl|phb)$/.test(x)).sort()) lane(path.join(loc, f)); } else lane(loc);
+  if (isDir(loc)) {
+    for (const f of fs.readdirSync(loc).filter((x) => x.endsWith('.jsonl') || x.endsWith('.phr')).sort()) {
+      const n = f.slice(0, f.endsWith('.phr') ? -4 : -6);
+      if (!dec.files.has(n)) dec.files.set(n, []);
+      if (f.endsWith('.phr')) linesOfPhr(dec, loc, n); else linesOfText(dec, n, readText(path.join(loc, f)));
+    }
+  } else { const n = path.basename(loc).replace(/\.jsonl$/, ''); dec.files.set(n, []); linesOfText(dec, n, readText(loc)); }
   return dec;
 }
 function decodeBlocks(loc) {

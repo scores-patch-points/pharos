@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%239f82c6'/></svg>">
+<title>Pharos workbench</title>
+<style>
+:root{--bg:#1c1a26;--panel:#262335;--ink:#e8e1f4;--mut:#a99cc6;--line:#3d3560;--accent:#9f82c6;--ok:#6fae7a;--bad:#cf6f6f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:20px}h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:14px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+input,textarea,select,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+textarea{width:100%;min-height:120px;font-family:ui-monospace,monospace;font-size:12.5px}
+button{cursor:pointer}button:hover{border-color:var(--accent)}button:disabled{opacity:.45;cursor:wait}
+#log{white-space:pre-wrap;font-family:ui-monospace,monospace;font-size:12.5px;background:#14121d;border:1px solid var(--line);border-radius:8px;padding:12px;max-height:320px;overflow:auto}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.mut{color:var(--mut)}
+.note{font-size:12.5px;color:var(--mut)}
+code{background:#14121d;padding:1px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Pharos workbench</h1>
+<p class="note">Python in the browser, on pharos bytes, with no plaintext anywhere it can rest.
+Pyodide and every wheel load same-origin from <code>/vendor/pyodide/</code> (pinned by
+<code>tools/vendor-pyodide.mjs</code>). The Python filesystem is memory-only scratch:
+the only writes that survive a reload go through the encrypted store below,
+and analysis results are woven as entries with <code>of</code> pointing at their
+inputs — provenance, not files. A <code>.csv</code> on a bare disk is a refusal
+of this design, not an output.</p>
+
+<div class="card">
+<h2>1 · Encrypted store</h2>
+<div class="row">
+<input id="spacename" value="workbench" size="14" aria-label="space name">
+<input id="passphrase" type="password" placeholder="passphrase (optional)" autocomplete="off">
+<button id="open">Open store</button>
+<span id="storestate" class="mut">closed</span>
+</div>
+<p class="note">No passphrase means a random device key kept beside the data: it protects
+the bytes on disk from anyone without this profile, not from someone using it.
+A passphrase is never stored; forget it and the bytes stay locked.</p>
+</div>
+
+<div class="card">
+<h2>2 · Inputs</h2>
+<div class="row">
+<button id="fromserver">Load from this server (/api/export.jsonl)</button>
+<button id="demoimport">Load the three demo notes</button>
+</div>
+<textarea id="paste" placeholder="…or paste folded JSONL here (one canonical entry per line), then Import pasted"></textarea>
+<div class="row"><button id="dopaste">Import pasted</button><span id="importstate" class="mut"></span></div>
+</div>
+
+<div class="card">
+<h2>3 · Analyse</h2>
+<div class="row">
+<button id="runanalyze" disabled>Run python/analyze.py (the same file the desktop runs)</button>
+<span id="pystate" class="mut">pyodide not loaded</span>
+</div>
+<textarea id="custom" placeholder="…or your own: `data` is the list of entry dicts; set `result` to a dict."></textarea>
+<div class="row"><button id="runcustom" disabled>Run custom above</button></div>
+<div id="log" aria-live="polite">workbench ready: open a store first.</div>
+</div>
+
+<div class="card">
+<h2>4 · What was woven</h2>
+<div id="woven" class="mut">nothing yet</div>
+<div class="row"><button id="leak" disabled>Check the stored bytes for plaintext</button><span id="leakout" class="mut"></span></div>
+</div>
+</div>
+
+<script type="module">
+import * as core from '/lib/core.mjs';
+import * as B from '/lib/browser-store.mjs';
+import { loadPyodide } from '/vendor/pyodide/pyodide.mjs';
+
+const $ = (id) => document.getElementById(id);
+const say = (t, cls) => { const el = document.createElement('div'); if (cls) el.className = cls; el.textContent = t; $('log').appendChild(el); $('log').scrollTop = 1e9; };
+const esc = (s) => String(s);
+
+let store = null, backend = null, handle = null, PY = null, declaredKinds = new Set();
+
+async function ensureCells() { core.configure({ cells: await (await fetch('/cells.json')).json() }); }
+
+async function openStore({ name, passphrase, db }) {
+  backend = (await B.autoBackend(db || 'pharos-workbench')).backend;
+  store = await B.openBrowserStore({ name, backend, ...(passphrase ? { passphrase } : {}) });
+  handle = core.open(name, { writer: 'workbench-' + Math.random().toString(36).slice(2, 8), store });
+  return handle;
+}
+
+async function declareKind(name, cell) {
+  if (declaredKinds.has(name)) return;
+  core.weave(handle, { cell: 'DEF·Figure', kind: 'kind', addr: `kind:${name}`, body: { name, cell } });
+  declaredKinds.add(name);
+}
+
+/** weave plain entry bodies (already-parsed JSON) into the encrypted log, with kind declarations first */
+async function ingest(entries) {
+  for (const e of entries) await declareKind(e.kind, e.cell);
+  const ids = [];
+  for (const e of entries) {
+    const w = core.weave(handle, { cell: e.cell, kind: e.kind, addr: e.addr, body: e.body, of: e.of || [] });
+    ids.push(w.id);
+  }
+  await store.flush();
+  return ids;
+}
+
+const jsonlOf = () => core.entries(handle).map((e) => JSON.stringify(e)).join('\n') + '\n';
+
+async function ensurePyodide() {
+  if (PY) return PY;
+  $('pystate').textContent = 'loading Pyodide (same origin)…';
+  PY = await loadPyodide({ indexURL: '/vendor/pyodide/' });
+  $('pystate').textContent = 'Pyodide ready; loading numpy, pandas…';
+  await PY.loadPackage(['numpy', 'pandas']);
+  $('pystate').textContent = 'Python ready (numpy, pandas)';
+  return PY;
+}
+
+function runPythonSource(py, src, entriesJsonl) {
+  py.globals.set('entries_jsonl', entriesJsonl);
+  const indented = src.split('\n').map((l) => (l.trim() ? '    ' + l : l)).join('\n');
+  py.runPython('import sys, io\n_stdin, _stdout = sys.stdin, sys.stdout\nsys.stdin = io.StringIO(entries_jsonl)\n_cap = io.StringIO()\nsys.stdout = _cap\ntry:\n' + indented + '\nfinally:\n    sys.stdin, sys.stdout = _stdin, _stdout\nanalysis_stdout = _cap.getvalue()\ndel _cap, _stdin, _stdout');
+  const out = py.globals.get('analysis_stdout');
+  py.globals.delete('analysis_stdout');
+  py.globals.delete('entries_jsonl');
+  return out;
+}
+
+async function runAnalyzePy() {
+  const py = await ensurePyodide();
+  const src = await (await fetch('/python/analyze.py')).text();
+  if (!src.includes('pharos-analyze/1')) throw new Error('refusing to run an analyze.py that is not the pinned contract');
+  return runPythonSource(py, src, jsonlOf());
+}
+
+async function runCustom(code) {
+  const py = await ensurePyodide();
+  py.globals.set('entries_jsonl', jsonlOf());
+  const runner = 'import sys, io, json\ndata = [json.loads(l) for l in entries_jsonl.splitlines() if l.strip()]\nresult = None\n' + code.split('\n').map((l) => (l.trim() ? l : l)).join('\n') + '\nif not isinstance(result, dict):\n    raise ValueError("custom code must set result to a dict")\ncustom_out = json.dumps(result, sort_keys=True)\n';
+  py.runPython(runner);
+  const out = py.globals.get('custom_out');
+  py.globals.delete('custom_out');
+  py.globals.delete('entries_jsonl');
+  return out;
+}
+
+async function weaveResult(name, resultText, inputIds) {
+  await declareKind('analysis', 'INS·Figure');
+  const of = inputIds.slice(0, 200);
+  const e = core.weave(handle, {
+    cell: 'INS·Figure', kind: 'analysis', addr: `analysis:${name}`,
+    body: { name, result: JSON.parse(resultText), inputs: of.length, ofAll: inputIds.length },
+    of,
+  });
+  await store.flush();
+  return e;
+}
+
+function refreshWoven() {
+  const rows = core.entries(handle).filter((e) => e.kind === 'analysis')
+    .map((e) => `${e.addr} ← of ${e.of.length}/${e.body.ofAll ?? e.of.length} inputs (${e.id.slice(0, 8)})`);
+  $('woven').textContent = rows.length ? rows.join('\n') : 'nothing yet';
+}
+
+async function leakCheck(canaries) {
+  const blobParts = [];
+  for (const st of await backend.streams()) for (const c of await backend.chunks(st)) {
+    blobParts.push(String.fromCharCode.apply(null, c.record.ct.subarray(0, 2000)));
+    blobParts.push(String.fromCharCode.apply(null, c.record.iv));
+    blobParts.push(st);
+  }
+  const blob = blobParts.join('\n');
+  const needles = [...canaries, 'PHR1', 'kind:', 'frame:', 'analysis', 'workbench'];
+  return needles.filter((n) => blob.includes(n));
+}
+
+// ---- interactive wiring -------------------------------------------------------
+$('open').onclick = async () => {
+  try {
+    await ensureCells();
+    await openStore({ name: $('spacename').value.trim() || 'workbench', passphrase: $('passphrase').value || undefined });
+    $('storestate').textContent = 'open (' + backend.kind + ', encrypted)';
+    $('runanalyze').disabled = $('runcustom').disabled = $('leak').disabled = false;
+    say('store open: every later write is sealed before it rests.', 'ok');
+  } catch (err) { say('open failed: ' + (err.message || err), 'bad'); }
+};
+
+const DEMO_NOTES = [
+  { cell: 'INS·Figure', kind: 'note', addr: 'demo:a', body: { t: 'zxq-canary-7 alpha', n: 3 } },
+  { cell: 'INS·Figure', kind: 'note', addr: 'demo:b', body: { t: 'zxq-canary-7 beta', n: 7 } },
+  { cell: 'INS·Figure', kind: 'note', addr: 'demo:c', body: { t: 'zxq-canary-7 gamma', n: 11 } },
+];
+
+async function importEntries(list) {
+  if (!handle) throw new Error('open a store first');
+  const ids = await ingest(list);
+  $('importstate').textContent = `${ids.length} entries woven`;
+  say(`wove ${ids.length} entries (oldest first: ${ids[0].slice(0, 8)}…)`, 'ok');
+  return ids;
+}
+
+$('demoimport').onclick = async () => { try { await importEntries(DEMO_NOTES); } catch (e) { say(String(e.message || e), 'bad'); } };
+$('dopaste').onclick = async () => {
+  try {
+    const list = $('paste').value.split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
+    await importEntries(list);
+  } catch (e) { say('import failed: ' + (e.message || e), 'bad'); }
+};
+$('fromserver').onclick = async () => {
+  try {
+    const text = await (await fetch('/api/export.jsonl')).text();
+    await importEntries(text.split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l)));
+  } catch (e) { say('import failed: ' + (e.message || e), 'bad'); }
+};
+
+$('runanalyze').onclick = async () => {
+  try {
+    const ids = core.entries(handle).filter((e) => e.kind !== 'retract').map((e) => e.id);
+    const out = await runAnalyzePy();
+    const e = await weaveResult('analyze.py', out, ids);
+    say('analysis woven: ' + e.id.slice(0, 12) + ' (of ' + Math.min(ids.length, 200) + ' inputs)', 'ok');
+    say(out.length > 600 ? out.slice(0, 600) + '…' : out);
+    refreshWoven();
+  } catch (e) { say('analysis failed: ' + (e.message || e), 'bad'); }
+};
+$('runcustom').onclick = async () => {
+  try {
+    const ids = core.entries(handle).filter((e) => e.kind !== 'retract').map((e) => e.id);
+    const out = await runCustom($('custom').value);
+    const e = await weaveResult('custom', out, ids);
+    say('custom result woven: ' + e.id.slice(0, 12), 'ok');
+    say(out.length > 600 ? out.slice(0, 600) + '…' : out);
+    refreshWoven();
+  } catch (e) { say('custom run failed: ' + (e.message || e), 'bad'); }
+};
+$('leak').onclick = async () => {
+  const found = await leakCheck(['zxq-canary-7']);
+  $('leakout').textContent = found.length ? 'LEAKED: ' + found.join(', ') : 'clean: no plaintext in the stored bytes';
+  $('leakout').className = found.length ? 'bad' : 'ok';
+};
+
+// ---- headless demo: ?demo=1 runs the whole loop without touching the DOM ----
+async function demo() {
+  const out = [];
+  const fail = (why) => ({ ok: false, why, log: out });
+  const wipeDb = (n) => new Promise((res) => { try { const r = indexedDB.deleteDatabase(n); r.onsuccess = r.onerror = r.onblocked = () => res(); } catch (e) { res(); } });
+  try {
+    await wipeDb('wb-demo'); await wipeDb('wb-demo-meta');
+    try { const r = await navigator.storage.getDirectory(); await r.removeEntry('pharos-wb-demo', { recursive: true }); } catch (e) { /* absent */ }
+    await ensureCells();
+    await openStore({ name: 'demo-space', passphrase: 'pw-demo-1', db: 'wb-demo' });
+    out.push('store=open:' + backend.kind);
+    const ids = await ingest(DEMO_NOTES);
+    if (ids.length !== 3) return fail('expected 3 woven notes');
+    const text = await runAnalyzePy();
+    const res = JSON.parse(text);
+    if (res.by_kind.note !== 3 || res.numeric.n !== 3) return fail('analysis miscounted: ' + text.slice(0, 200));
+    out.push('analyze=ok bodies=' + res.bodies_sha256.slice(0, 12));
+    const w = await weaveResult('demo-counts', text, ids);
+    const cited = new Set(w.of);
+    if (w.of.length !== ids.length || !ids.every((id) => cited.has(id))) return fail('result does not cite its inputs');
+    out.push('weave=ok of=3');
+    // a fresh handle on the same bytes: persistence and decryption across opens
+    const store2 = await B.openBrowserStore({ name: 'demo-space', backend: (await B.autoBackend('wb-demo')).backend, passphrase: 'pw-demo-1' });
+    const h2 = core.open('demo-space', { writer: 'reopen-check', store: store2 });
+    const have = core.entries(h2).map((e) => e.id);
+    if (!have.includes(w.id)) return fail('reopened store cannot read the woven result');
+    out.push('reload=ok');
+    try {
+      await B.openBrowserStore({ name: 'demo-space', backend: (await B.autoBackend('wb-demo')).backend, passphrase: 'wrong-passphrase' });
+      return fail('wrong passphrase opened the store');
+    } catch (e) { out.push('wrong-passphrase=refused'); }
+    const found = await leakCheck(['zxq-canary-7']);
+    if (found.length) return fail('plaintext in stored bytes: ' + found.join(','));
+    out.push('leakscan=clean');
+    await store2.close(); await store.close();
+    return { ok: true, log: out };
+  } catch (e) { return fail(String((e && e.message) || e)); }
+}
+
+if (new URLSearchParams(location.search).has('demo') || location.hash === '#demo') {
+  (async () => {
+    const r = await demo();
+    const line = (r.ok ? 'DEMO PASS' : 'DEMO FAIL') + ' :: ' + r.log.join(' | ') + (r.ok ? '' : ' :: ' + r.why);
+    say(line, r.ok ? 'ok' : 'bad');
+    document.title = 'done:demo:' + (r.ok ? 'pass' : 'fail');
+  })();
+}
+</script>
+</body>
+</html>

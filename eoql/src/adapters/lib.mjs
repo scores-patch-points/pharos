@@ -5,10 +5,7 @@ import { Source } from '../source.mjs';
 import { EoqlError } from '../errors.mjs';
 import { scanText } from '../jsonl.mjs';
 import { canonical } from '../util.mjs';
-import { fileEntries } from '../../../lib/pharos.mjs';
-
-// a writer's lane is `<writer>.jsonl` (lines of text) or `<writer>.phb` (pharos's binary form, which also holds blobs)
-const LANE = /\.(jsonl|phb)$/;
+import { readPhr } from '../phr.mjs';
 
 function buildIndex(items) {
   const byId = new Map(); const byAddr = new Map();
@@ -29,23 +26,31 @@ export class LibSource extends Source {
     if (!single && !st.isDirectory()) throw new EoqlError('E_SOURCE', `not a directory: ${target}`);
   }
   _files() {
-    if (this.single) return [{ name: path.basename(this.target).replace(LANE, ''), abs: this.target }];
-    return fs.readdirSync(this.target).filter((f) => LANE.test(f)).sort().map((f) => ({ name: f.replace(LANE, ''), abs: path.join(this.target, f) }));
+    if (this.single) return [{ name: path.basename(this.target).replace(/\.jsonl$/, ''), abs: this.target }];
+    // a pharos folder holds <writer>.phr (the binary core) and, for older logs, <writer>.jsonl; both are read, deduped by id
+    return fs.readdirSync(this.target).filter((f) => f.endsWith('.phr') || f.endsWith('.jsonl')).sort()
+      .map((f) => f.endsWith('.phr') ? { name: f.slice(0, -4), abs: path.join(this.target, f), phr: true } : { name: f.slice(0, -6), abs: path.join(this.target, f) });
   }
   _load() {
     const files = this._files();
-    const stats = files.map((f) => { try { const s = fs.statSync(f.abs); return { ...f, size: s.size, key: `${s.size}:${s.mtimeMs}:${s.ino}` }; } catch (e) { return null; } }).filter(Boolean);
+    const stats = files.map((f) => { try { const s = fs.statSync(f.abs); return { ...f, size: s.size, key: `${f.phr ? 'p' : 'j'}:${s.size}:${s.mtimeMs}:${s.ino}` }; } catch (e) { return null; } }).filter(Boolean);
     const sig = stats.map((s) => `${s.name}:${s.key}`).join('|');
     if (this._data && sig === this._sig) return this._data;
     const items = []; const seen = new Set(); const corrupt = []; const torn = []; let records = 0, bytes = 0;
     const fileNames = [];
     for (const f of stats) {
       let buf;
+      if (f.phr) {
+        let r; try { r = readPhr(path.dirname(f.abs), f.name); } catch (e) { continue; }
+        bytes += f.size; if (!fileNames.includes(f.name)) fileNames.push(f.name);
+        for (const e of r.ents) { records++; if (!seen.has(e.id)) { seen.add(e.id); items.push({ e, file: f.name }); } }
+        for (const c of r.corrupt) { records++; corrupt.push(c); }
+        if (r.torn) { records++; torn.push(r.torn); }
+        continue;
+      }
       try { buf = fs.readFileSync(f.abs); } catch (e) { continue; }
       bytes += buf.length; if (!fileNames.includes(f.name)) fileNames.push(f.name);
-      let lines;
-      if (f.abs.endsWith('.phb')) { const r = fileEntries(f.abs); lines = [...r.entries.map((e) => ({ e })), ...r.corrupt.map((c) => ({ n: c.offset, reason: c.reason }))]; }
-      else lines = scanText(buf.toString('utf8')).lines;
+      const { lines } = scanText(buf.toString('utf8'));
       for (const l of lines) {
         records++;
         if (l.e) { if (!seen.has(l.e.id)) { seen.add(l.e.id); items.push({ e: l.e, file: f.name }); } } else if (l.torn) torn.push({ file: f.name, line: l.n, reason: l.reason }); else corrupt.push({ file: f.name, line: l.n, reason: l.reason });

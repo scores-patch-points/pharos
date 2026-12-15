@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>pharos browser store test</title>
+<pre id="out">running</pre>
+<script type="module">
+// Real-browser test of lib/browser-store.mjs over IndexedDB. Phases are chosen by the URL hash so a reload (b) and a second tab (c1, c2) can be driven from outside.
+import * as core from '/lib/core.mjs';
+import * as B from '/lib/browser-store.mjs';
+core.configure({ cells: await (await fetch('/cells.json')).json() });
+const q = new URLSearchParams(location.search), W = q.get('w');
+const phase = location.hash.slice(1) || 'a', DB = 'pharos-browser-test', SECRET = 'secret-text-123';
+const out = (o) => { window.__result = o; document.getElementById('out').textContent = JSON.stringify(o, null, 1); document.title = 'done:' + phase; };
+const notes = (h) => core.entries(h).filter((e) => e.kind === 'note').map((e) => e.body.t);
+const say = (h, t) => core.weave(h, { cell: 'INS·Figure', kind: 'note', addr: 'n:' + Math.random().toString(36).slice(2), body: { t } });
+const KIND = q.get('backend') || 'auto';
+const mk = async () => (KIND === 'idb' ? { backend: B.idbBackend(DB), kind: 'idb' } : KIND === 'opfs' ? { backend: B.opfsBackend(DB), kind: 'opfs' } : B.autoBackend(DB));
+const wipe = async () => { for (const n of [DB, DB + '-meta']) await new Promise((res) => { const d = indexedDB.deleteDatabase(n); d.onsuccess = d.onerror = d.onblocked = () => res(); }); try { const r = await navigator.storage.getDirectory(); await r.removeEntry('pharos-' + DB, { recursive: true }); } catch (e) { /* none */ } };
+const idbAll = () => new Promise((res, rej) => { const r = indexedDB.open(DB); r.onerror = () => rej(r.error); r.onsuccess = () => { const db = r.result, t = db.transaction(['chunks', 'meta']); const rows = [], meta = {}; t.objectStore('chunks').openCursor().onsuccess = (e) => { const c = e.target.result; if (c) { rows.push(c.value); c.continue(); } }; t.objectStore('meta').openCursor().onsuccess = (e) => { const c = e.target.result; if (c) { meta[c.key] = c.value; c.continue(); } }; t.oncomplete = () => { db.close(); res({ rows, meta }); }; }; });
+try {
+  if (phase === 'a') {
+    await wipe(); const { backend, kind } = await mk();
+    const store = await B.openBrowserStore({ name: 'space', backend });
+    const h = core.open('space', { writer: 'tab.a', store });
+    core.weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: 'kind:note', body: { name: 'note', cell: 'INS·Figure' } });
+    say(h, SECRET); await store.flush();
+    const rows = []; for (const st of await backend.streams()) for (const c of await backend.chunks(st)) rows.push({ stream: st, record: c.record });
+    const blob = rows.map((r) => String.fromCharCode(...r.record.ct) + String.fromCharCode(...r.record.iv) + r.stream).join('');
+    const meta = { devicekeys: await backend.getMeta('devicekeys'), keymode: await backend.getMeta('keymode') };
+    const leaks = ['secret-text', 'note', 'PHR1', 'tab.a', 'frame', 'kind'].filter((n) => blob.includes(n));
+    let extractable = null; try { await crypto.subtle.exportKey('raw', meta.devicekeys.aes); extractable = true; } catch (e) { extractable = false; }
+    out({ phase, kind, saved: true, chunks: rows.length, leaks, keyExtractable: extractable, keymode: meta.keymode, report: store.report() });
+  } else if (phase === 'b') {
+    const store = await B.openBrowserStore({ name: 'space', backend: (await mk()).backend });
+    const h = core.open('space', { writer: 'tab.a', store, frame: false });
+    const before = notes(h); say(h, 'after reload'); await store.flush();
+    out({ phase, before, after: notes(h), report: store.report() });
+  } else if (phase === 'c1') {
+    const store = await B.openBrowserStore({ name: 'space', backend: (await mk()).backend });
+    const h = core.open('space', { writer: W || 'tab.c1', store, frame: false });
+    window.__seen = notes(h); store.watch(() => { window.__seen = notes(h); }); store.listen();
+    window.__say = async (t) => { say(h, t); try { await store.flush(); } catch (e) { window.__err = String(e.message); } window.__seen = notes(h); window.__report = store.report(); };
+    out({ phase, ready: true, seen: window.__seen });
+  } else if (phase === 'c2') {
+    const store = await B.openBrowserStore({ name: 'space', backend: (await mk()).backend });
+    const h = core.open('space', { writer: 'tab.c2', store, frame: false }); store.listen();
+    say(h, 'from tab 2'); await store.flush();
+    out({ phase, notes: notes(h), report: store.report() });
+  } else if (phase === 'wrongkey') {
+    // a different origin's key cannot be simulated; instead prove a wrong passphrase on a fresh db is refused, in the browser's own WebCrypto
+    const db = 'pharos-browser-test-pp'; await new Promise((res) => { const d = indexedDB.deleteDatabase(db); d.onsuccess = d.onerror = d.onblocked = () => res(); });
+    await B.openBrowserStore({ name: 'pp', backend: B.idbBackend(db), passphrase: 'correct horse', iterations: 100000 });
+    let wrong = null; try { await B.openBrowserStore({ name: 'pp', backend: B.idbBackend(db), passphrase: 'nope', iterations: 100000 }); wrong = 'opened!'; } catch (e) { wrong = String(e.message); }
+    let none = null; try { await B.openBrowserStore({ name: 'pp', backend: B.idbBackend(db) }); none = 'opened!'; } catch (e) { none = String(e.message); }
+    const ok = await B.openBrowserStore({ name: 'pp', backend: B.idbBackend(db), passphrase: 'correct horse', iterations: 100000 });
+    out({ phase, wrong, none, rightOpens: !!ok });
+  }
+} catch (e) { out({ phase, error: String(e && e.stack || e) }); }
+</script>

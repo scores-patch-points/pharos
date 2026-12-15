@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>pharos ed25519 browser test</title>
+<pre id="out">running</pre>
+<script type="module">
+// Real-browser check of lib/ed25519.mjs and the pure identity provider: RFC 8032 vectors, a signing round trip, and (if this browser has it)
+// a byte-for-byte comparison with the browser's own WebCrypto Ed25519.
+import * as E from '/lib/ed25519.mjs';
+import * as core from '/lib/core.mjs';
+import * as I from '/lib/identity-pure.mjs';
+import * as A from '/lib/access.mjs';
+core.configure({ cells: await (await fetch('/cells.json')).json() });
+const hex = (u) => [...new Uint8Array(u)].map((b) => b.toString(16).padStart(2, '0')).join(''), unhex = (h) => Uint8Array.from(h.match(/../g) || [], (x) => parseInt(x, 16));
+const res = { userAgent: navigator.userAgent };
+const t0 = performance.now();
+const v1 = { seed: '9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60', pub: 'd75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a', sig: 'e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b' };
+res.rfc1 = hex(E.publicKey(unhex(v1.seed))) === v1.pub && hex(E.sign(unhex(v1.seed), new Uint8Array(0))) === v1.sig && E.verify(unhex(v1.pub), new Uint8Array(0), unhex(v1.sig));
+const seed = crypto.getRandomValues(new Uint8Array(32)), msg = crypto.getRandomValues(new Uint8Array(64)), sig = E.sign(seed, msg), pub = E.publicKey(seed);
+res.roundTrip = E.verify(pub, msg, sig); const bad = msg.slice(); bad[0] ^= 1; res.rejectsTamper = !E.verify(pub, bad, sig);
+res.sha512Abc = hex(E.sha512(new TextEncoder().encode('abc'))).startsWith('ddaf35a193617aba');
+try {
+  const pk8 = new Uint8Array([...unhex('302e020100300506032b657004220420'), ...seed]);
+  const key = await crypto.subtle.importKey('pkcs8', pk8, 'Ed25519', false, ['sign']);
+  const native = new Uint8Array(await crypto.subtle.sign('Ed25519', key, msg));
+  res.webcrypto = { supported: true, signaturesIdentical: hex(native) === hex(sig) };
+} catch (e) { res.webcrypto = { supported: false, why: String(e.message || e).slice(0, 80) }; }
+I.usePure();
+const root = I.generateKey(), dev = I.generateKey(), h = core.open('s', { writer: 'w', store: core.memoryStore() });
+core.weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: 'kind:note', body: { name: 'note', cell: 'INS·Figure' } });
+A.grantCap(h, root, { subject: dev.pub, writer: 'w', scope: 'x/', rights: ['write'] });
+const ok = core.weave(h, { cell: 'INS·Figure', kind: 'note', addr: 'x/a', body: {} }), no = core.weave(h, { cell: 'INS·Figure', kind: 'note', addr: 'y/a', body: {} });
+I.signNew(h, dev); const v = A.verifyAccess(h, { roots: { [root.pub]: true } });
+res.accessInBrowser = v.counted.has(ok.id) && !v.counted.has(no.id);
+res.ms = Math.round(performance.now() - t0);
+res.pass = res.rfc1 && res.roundTrip && res.rejectsTamper && res.sha512Abc && res.accessInBrowser && (res.webcrypto.supported ? res.webcrypto.signaturesIdentical : true);
+window.__result = res; document.getElementById('out').textContent = JSON.stringify(res, null, 1); document.title = 'done';
+</script>

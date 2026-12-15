@@ -1,3 +1,7 @@
 log/
 node_modules/
 .DS_Store
+# generated, never committed: reproduce with the commands named
+vendor/
+python/.venv/
+python/__pycache__/

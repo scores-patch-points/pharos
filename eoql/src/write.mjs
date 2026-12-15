@@ -13,6 +13,7 @@ import { parseCut, cutOperator } from './world.mjs';
 import { invalidReason, extraFields } from './jsonl.mjs';
 import { blocksIngest } from './adapters/blocks.mjs';
 import { plain } from './val.mjs';
+import { openPhr, appendPhr, weavePhr } from './phr.mjs';
 
 const CELL_RE = /^(NUL|SIG|INS|SEG|CON|SYN|DEF|EVA|REC)·(Ground|Figure|Pattern)$/;
 const hexRe = /^[0-9a-f]{64}$/;
@@ -45,7 +46,7 @@ function libHandle(h) {
   if (!h._lib) {
     const dir = h.source.target;
     fs.mkdirSync(dir, { recursive: true });
-    h._lib = lib.open(path.basename(dir), { dir, writer: h.writer });
+    h._lib = openPhr(dir, h.writer); // a folder is written as .phr, the pharos core (the vendored jsonl library is read-only history)
   }
   return h._lib;
 }
@@ -68,7 +69,7 @@ export function weaveOne(h, spec) {
     if (src.kind === 'lib') {
       const lh = libHandle(h);
       const before = fileSize(lh.file);
-      const entry = lib.weave(lh, input);
+      const entry = weavePhr(lh, input);
       return { entry, noop: fileSize(lh.file) === before };
     }
     if (src.kind === 'lazy') {
@@ -99,7 +100,7 @@ export function mergeEntries(h, ix, entries, state) {
     if (have.has(e.id)) res.push({ id: e.id, status: 'present' }); else { have.add(e.id); fresh.push(e); res.push({ id: e.id, status: 'added' }); }
   }
   const lines = fresh.map((e) => canonical(e));
-  if (src.kind === 'lib') { fs.mkdirSync(src.target, { recursive: true }); appendLines(path.join(src.target, h.writer + '.jsonl'), lines); } else if (src.kind === 'lazy') {
+  if (src.kind === 'lib') { fs.mkdirSync(src.target, { recursive: true }); appendPhr(src.target, h.writer, fresh); } else if (src.kind === 'lazy') {
     const ph = lazyHandle(h);
     const bulk = new placed.Bulk(ph);
     fresh.forEach((e, i) => bulk.putLine(h.writer, e, lines[i]));

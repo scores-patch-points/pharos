@@ -87,11 +87,11 @@ export class Interp {
     const src = this.source;
     const out = [];
     if (src && src.kind === 'lazy') {
-      for (const c of [...health.corrupt, ...health.torn]) if (c.addr === null || c.addr === undefined) out.push({ reason: 'corrupt-line', where: `${c.file}:${c.line}`, detail: c.reason });
+      for (const c of [...health.corrupt, ...health.torn]) if (c.addr === null || c.addr === undefined) out.push({ reason: 'corrupt-line', where: `${c.file}:${c.line ?? '@' + c.offset}`, detail: c.reason });
     } else {
-      for (const c of health.corrupt) out.push({ reason: 'corrupt-line', where: `${c.file}:${c.line}`, detail: c.reason });
+      for (const c of health.corrupt) out.push({ reason: 'corrupt-line', where: `${c.file}:${c.line ?? '@' + c.offset}`, detail: c.reason });
     }
-    for (const c of health.torn) if (!(src && src.kind === 'lazy' && c.addr !== null && c.addr !== undefined)) out.push({ reason: 'torn-line', where: `${c.file}:${c.line}`, detail: c.reason });
+    for (const c of health.torn) if (!(src && src.kind === 'lazy' && c.addr !== null && c.addr !== undefined)) out.push({ reason: 'torn-line', where: `${c.file}:${c.line ?? '@' + c.offset}`, detail: c.reason });
     for (const x of health.extra || []) out.push({ ...x });
     return out;
   }

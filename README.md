@@ -1,6 +1,6 @@
 # pharos
 
-The one shared log (weave, watch, fold) and the install doors that wire a repo to it. Zero dependencies, Node 20 or later, Node built-ins only.
+The one shared log (weave, watch, fold) and the install doors that wire a repo to it. Nothing to install: Node 20 or later. One third-party library is vendored in `lib/vendor` (noble, for Ed25519; see `THIRD-PARTY.md`).
 
 If you were asked "install the fold here", follow **Do this** and nothing else.
 
@@ -127,21 +127,12 @@ npm test
 ```
 
 - `lib/pharos.mjs`: the whole API (open, weave, ground, watch, fold, merge, frame, status, install, undo).
-- `lib/region.mjs`: the regional null (`normalRate`, `normalQuantile`, `quantile`, `DRAWS`). What is normal here, measured, never assumed: a region is compared with the next region out by same-size draws without replacement and is its own normal only when more extreme than every draw; otherwise the walk expands. A difference makes a difference when it is a difference against the difference of its regional null. Pure, seeded from the question's key, no dependencies.
 - `bin/pharos.mjs`: CLI over the API and the door verbs. The legacy `install <repoDir>` and `undo <repoDir>` still work (they act at once, with no dry run, and their pointer records the library's absolute path; they pass the same protected-place guard as a door target); `install <door|all>` is the door command when the argument is a door id or `all` (a directory literally named like a door needs `./`).
 - `install/`: the installer core (guard, journal, runner). `doors/`: one folder per door, each with `door.json` (what it touches) and `door.mjs`.
 - `tools/ignorance.mjs`: finds reaches into rostered siblings; the roster is always supplied by the caller.
 - `tools/public-scan.mjs` and `allowlists/public-scan.json`: the scan and what it is told to ignore (every allowlisted hit is still counted and printed). The scan holds no private names: it reads your own list from an untracked file.
 
 The contract is [SPEC.md](SPEC.md); the 27 cells are data in [cells.json](cells.json). Notes beyond the spec: re-weaving identical content by the same writer returns the existing entry; a kind's entries must use the cell it was declared at; a pharos opened with `{frame:false}` is a merge target only until a frame arrives.
-
-## The viewer
-
-```
-node ui/serve.mjs --dir <log dir>        # http://127.0.0.1:7411, read-only
-```
-
-Browse any pharos log: search, filter by cell, kind and writer, open an entry to see what it reads and what reads it, list conflicts. It reads through `lib/pharos.mjs` (so it shows what `fold` shows), never weaves, and binds to 127.0.0.1. `--sync-dir <dir>` adds an opt-in button that copies the current view into a SQLite file (Node 22.5 or later).
 
 ## Licence
 
