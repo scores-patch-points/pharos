@@ -106,7 +106,7 @@ try {
     case 'merge':
       if (!arg) throw new P.PharosError('USAGE', 'merge needs the other pharos dir');
       if (!fs.existsSync(arg)) throw new P.PharosError('NO_SOURCE', `${arg} does not exist`);
-      out = P.merge(h(), P.open(flags.name || 'default', { dir: arg, writer: 'merge-source', frame: false }));
+      out = P.merge(h(), P.open(flags.name || 'default', { dir: arg, writer: 'merge-source', frame: false, members: false }));
       break;
     case 'gate': { if (!flags.target) throw new P.PharosError('USAGE', 'gate needs --target DIR'); out = gate(flags.target); console.log(JSON.stringify(out, null, 2)); process.exit(out.ok ? 0 : 1); }
     case 'ack': if (!flags.target) throw new P.PharosError('USAGE', 'ack needs --target DIR'); out = ack(flags.target); break;
