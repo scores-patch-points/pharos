@@ -133,6 +133,8 @@ npm test
 - `tools/ignorance.mjs`: finds reaches into rostered siblings; the roster is always supplied by the caller.
 - `tools/public-scan.mjs` and `allowlists/public-scan.json`: the scan and what it is told to ignore (every allowlisted hit is still counted and printed). The scan holds no private names: it reads your own list from an untracked file.
 
+Opening a log wakes the members you hand in (panini, khora, janus, penelope), which write to it and answer each other: [MEMBERS.md](MEMBERS.md).
+
 The contract is [SPEC.md](SPEC.md); the 27 cells are data in [cells.json](cells.json). Notes beyond the spec: re-weaving identical content by the same writer returns the existing entry; a kind's entries must use the cell it was declared at; a pharos opened with `{frame:false}` is a merge target only until a frame arrives.
 
 ## The viewer
