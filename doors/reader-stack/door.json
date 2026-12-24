@@ -321,5 +321,5 @@
     ],
     "note": "only SOURCE.json is shipped there; the files themselves are fetched and verified"
   },
-  "license_note": "khora is MIT (see THIRD-PARTY.md). Its files are not copied into this tree; they are fetched at the pinned commit and hash-checked. The refactor in this folder is released with pharos."
+  "license_note": "The pinned khora commit is MIT. Its files are not copied into this tree; they are fetched at the pinned commit and hash-checked. The refactor in this folder is released with pharos."
 }
