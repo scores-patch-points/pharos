@@ -28,3 +28,18 @@ test('a contested violation does not count until another participant upholds it'
   P.weave(w.khora, link(1)); const v = violations(w.khora)[0]; P.answer(w.khora, 'contest', v.id, 'it was a mention');
   P.weave(w.khora, link(2)); assert.equal(violations(w.khora).at(-1).body.action, 'warn');
   P.answer(w.janus, 'uphold', v.id); assert.throws(() => P.weave(w.khora, link(3)), /refused by the commons/); });
+
+const back = (h, e) => P.weave(h, { cell: 'NUL·Figure', kind: 'retract', addr: 'retract', body: null, of: [e.id] });
+const agreed = (ladder) => { const w = world(), r = P.propose(w.khora, { ...rule, ladder }); P.answer(w.janus, 'assent', r.id); return { ...w, r }; };
+test('nobody ends a rule in force by taking it back, whatever the ladder; its proposer may', () => { for (const ladder of [['refuse'], ['warn'], []]) { const w = agreed(ladder);
+  assert.throws(() => back(w.chat, w.r), /may not take back/); assert.throws(() => back(w.janus, w.r), /may not take back/);
+  P.weave(w.khora, seen(1)); back(w.khora, w.r); P.weave(w.khora, link(1)); } });
+test('a rule in force is replaced only when everyone it binds assents', () => { const w = agreed(['refuse']), n = P.propose(w.chat, { name: 'domains', may: { 'khora-chat': ['Existence'] } });
+  assert.throws(() => P.weave(w.chat, seen(1)), /outside the boundary/); P.answer(w.khora, 'assent', n.id); assert.throws(() => P.weave(w.chat, seen(1)), /outside the boundary/);
+  P.answer(w.janus, 'assent', n.id); P.weave(w.chat, seen(1)); });
+test('another writer\'s entry is taken back only by one the rule lets write there; one\'s own always', () => { const w = agreed(['refuse']), e = P.weave(w.khora, seen(1));
+  assert.throws(() => back(w.chat, e), /may not take back/); assert.throws(() => back(w.janus, e), /may not take back/); back(w.khora, e); assert.equal(P.fold(w.khora, { addr: 's:1' }).entries.length, 0); });
+test('with no rule, taking back is as it was', () => { const w = world(), e = P.weave(w.khora, seen(1)); back(w.chat, e); assert.equal(P.fold(w.khora, { addr: 's:1' }).entries.length, 0); });
+test('the log says what still stands on something taken back, however far down, until it is put back', () => { const w = world(), a = P.weave(w.khora, seen(1)), b = P.weave(w.khora, { ...seen(2), of: [a.id] }), c = P.weave(w.khora, { ...seen(3), of: [b.id] });
+  assert.deepEqual(P.unsupported(w.khora), []); const r = back(w.khora, a); assert.deepEqual(P.unsupported(w.khora).map((x) => [x.entry.id, x.lost]), [[b.id, [a.id]], [c.id, [a.id]]]);
+  back(w.khora, r); assert.deepEqual(P.unsupported(w.khora), []); });
