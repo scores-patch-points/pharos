@@ -1,0 +1,18 @@
+{
+  "name": "pharos",
+  "version": "0.1.0",
+  "description": "The one shared log: weave, watch, fold. Zero dependencies.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "bin": {
+    "pharos": "bin/pharos.mjs"
+  },
+  "scripts": {
+    "test": "node bin/pharos.mjs rules > /dev/null && node --test test/*.test.mjs",
+    "ui": "node ui/serve.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
