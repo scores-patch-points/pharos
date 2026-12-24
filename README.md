@@ -60,7 +60,7 @@ Plan first: `install reader-stack --khora-dir "<dir>"` plus the flags you are co
 | `--with-opencode-plugin` | copy the session plugin into the opencode plugin folder | edits host config |
 | `--with-claude-plugin --plugin-source <owner/repo@commit>` | add the plugin at that full 40-character commit; it forwards Claude Code hook events to `ER7_URL`, and the step is blocked if `ER7_URL` points off this machine | edits host config |
 
-macOS only in v1. khora's install scripts are not copied into this repo (khora is MIT, see [THIRD-PARTY.md](THIRD-PARTY.md)): `doors/reader-stack/upstream/SOURCE.json` pins the commit and the sha256 of each file, and `--with-verify-source` fetches and checks them. The refactor is `doors/reader-stack/steps/` and is mapped against the originals in `doors/reader-stack/DIFF.md`.
+macOS only in v1. khora's install scripts are not copied into this repo (khora has its own licence): `doors/reader-stack/upstream/SOURCE.json` pins the commit and the sha256 of each file, and `--with-verify-source` fetches and checks them. The refactor is `doors/reader-stack/steps/` and is mapped against the originals in `doors/reader-stack/DIFF.md`.
 
 The pin covers what runs. `--with-npm-deps`, `--with-npm-link`, `--with-services` and `--with-opencode-plugin` run or copy code from the checkout, so each refuses unless the checkout is at the pinned commit, the listed files hash to `SOURCE.json`, and `git status` shows no change to a tracked file. `--with-verify-source` needs the GitHub CLI (`gh`); the plan warns when it is missing, and there is no other fetch path. The scripts in `doors/reader-stack/bin/` are optional run-time wrappers; no step runs or installs them.
 
@@ -147,4 +147,4 @@ Browse any pharos log: search, filter by cell, kind and writer, open an entry to
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). Notices for reused work are in [THIRD-PARTY.md](THIRD-PARTY.md).
+[PolyForm Noncommercial 1.0.0](LICENSE): free for personal use, research, teaching, charities and public bodies; not for commercial use.
