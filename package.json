@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "The one shared log: weave, watch, fold. Zero dependencies.",
   "type": "module",
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "private": true,
   "bin": {
     "pharos": "bin/pharos.mjs"
