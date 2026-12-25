@@ -1,5 +1,7 @@
 # gǔ
 
+**Not Elinor's chat.** gǔ finds checkouts beside pharos and imports them in place: parts put together by hand. Not the way to Elinor. Hub: scores-patch-points/elinor (private). Reader: readDocument, reader/reading.js, scores-patch-points/Panini. Map: scores-patch-points/scores-patch-points.
+
 Chat with a document from inside pharos: **encounter** it (khora), **reason** over it (the fold's frames), **generate** an answer or a consequence (khora, penelope). No sibling code is copied here; gǔ finds the checkouts beside pharos, checks them against `gu.json`, and imports them in place. A missing or changed one is a typed refusal that says how to fix it.
 
 ```
