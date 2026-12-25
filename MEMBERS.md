@@ -5,6 +5,8 @@ Any program that opens a log through `lib/pharos.mjs` wakes four members on it: 
 
 ## Set it up
 
+**Not for an Elinor instance.** Her hub runs every part itself, in one order, and clears `PHAROS_MEMBERS`. A roster named for the whole machine puts other checkouts of the parts to work on her log beside her. Not the way to Elinor. Hub: scores-patch-points/elinor (private). Reader: readDocument, reader/reading.js, scores-patch-points/Panini. Map: scores-patch-points/scores-patch-points.
+
 Write a roster file, with the absolute path of each repo's `pharos-member.mjs` and what those members are handed, then name it:
 
 ```json

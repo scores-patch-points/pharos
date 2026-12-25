@@ -2,7 +2,15 @@
 
 The one shared log (weave, watch, fold) and the install doors that wire a repo to it. Zero dependencies, Node 20 or later, Node built-ins only.
 
-If you were asked "install the fold here", follow **Do this** and nothing else.
+## No wrong door
+This repo is one part of Elinor. No repo holds her, and no part runs alone as her.
+- **To get, start or talk with her:** the hub, `scores-patch-points/elinor` (private). Follow its README. Do not put the parts together by hand.
+- **To read a text:** the one reader, `readDocument` in `reader/reading.js` of [Panini](https://github.com/scores-patch-points/Panini). No dictionary, no read.
+- **To add work:** [the map](https://github.com/scores-patch-points/scores-patch-points) says which repo. Parts never call each other: they write to the instance's one log, Pharos.
+
+**Here** is the one log. In an Elinor instance it is `run/hub` in the hub's folder, opened through `lib/pharos.mjs`.
+
+If you were asked "install the fold here", follow **Do this** and nothing else. That wires a directory to a log. It does not install Elinor.
 
 ## Do this
 
@@ -40,6 +48,8 @@ If any of the three commands does not end as described, go to **Repair** below.
 A detect-only door (none ships in v1) exits non-zero on `install` by design; use `detect <door>` and `verify <door>`.
 
 ## reader-stack (heavier: show the human the plan and wait)
+
+**Old install: not Elinor.** It installs an older khora at a pinned commit, with ollama and services on ports 11438 and 11436. Not the way to Elinor. Hub: scores-patch-points/elinor (private). Reader: readDocument, reader/reading.js, scores-patch-points/Panini. Map: scores-patch-points/scores-patch-points.
 
 Plan first: `install reader-stack --khora-dir "<dir>"` plus the flags you are considering. Apply does nothing for a step whose flag is absent, and says which flags were missing.
 
@@ -117,6 +127,8 @@ Nothing private ships here: doors for tools that are not public are kept out of 
 
 ## The library
 
+Not on main: `SPEC.md`, `tools/` and `ui/` (the viewer below).
+
 ```
 node bin/pharos.mjs init --dir /tmp/p --writer me
 node bin/pharos.mjs weave --dir /tmp/p --writer me --cell INS·Figure --kind kind --addr x --body '{}'   # see SPEC.md
@@ -133,7 +145,7 @@ npm test
 - `tools/ignorance.mjs`: finds reaches into rostered siblings; the roster is always supplied by the caller.
 - `tools/public-scan.mjs` and `allowlists/public-scan.json`: the scan and what it is told to ignore (every allowlisted hit is still counted and printed). The scan holds no private names: it reads your own list from an untracked file.
 
-Opening a log wakes the members you hand in (panini, khora, janus, penelope), which write to it and answer each other: [MEMBERS.md](MEMBERS.md).
+Opening a log wakes the members you hand in (panini, khora, janus, penelope), which write to it and answer each other: [MEMBERS.md](MEMBERS.md). Not in an Elinor instance: her hub runs every part itself and clears `PHAROS_MEMBERS`.
 
 The contract is [SPEC.md](SPEC.md); the 27 cells are data in [cells.json](cells.json). Notes beyond the spec: re-weaving identical content by the same writer returns the existing entry; a kind's entries must use the cell it was declared at; a pharos opened with `{frame:false}` is a merge target only until a frame arrives.
 
