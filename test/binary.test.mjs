@@ -163,6 +163,7 @@ test('B7 blobs: round trip, one copy of the same bytes, merge copies them, damag
   const k = putBlob(h, data);
   assert.equal(k, crypto.createHash('sha256').update(data).digest('hex'));
   assert.ok(getBlob(h, k).equals(data));
+  const whole = fs.readFileSync; fs.readFileSync = (...x) => { if (String(x[0]).endsWith('.phb')) throw new Error('the whole file was read for one blob'); return whole(...x); }; try { assert.ok(getBlob(h, k).equals(data)); } finally { fs.readFileSync = whole; }
   const size = fs.statSync(h.blobFile).size; assert.equal(putBlob(h, data), k); assert.equal(fs.statSync(h.blobFile).size, size, 'stored once');
   const other = fresh('other', tmp()); assert.equal(merge(other, h).blobs, 1); assert.ok(getBlob(other, k).equals(data));
   const bad = fs.readFileSync(h.blobFile); bad[bad.length - 100] ^= 1;
