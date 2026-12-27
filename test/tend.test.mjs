@@ -17,3 +17,18 @@ test('two parts carry each saying to its end with nobody telling them when, and 
   assert.deepEqual(ran.slice(3).sort(), ['1.a.first', '1.b.maybe']); // two that need nothing of each other: either may be first
   assert.deepEqual([...R.refused.keys()], [`${sayings[1].id}|b.last`]);
 });
+
+test('a saying whose asker is gone is left; a stage named in `not` is not asked for; a refused optional stage takes its fellows with it', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tend-')), h = P.open('khora', { dir, writer: 'door', members: false });
+  declareMarks(P, h); P.weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: 'kind:instance.saying', body: { name: 'instance.saying', cell: 'INS·Figure' } });
+  const say = (n, more) => P.weave(h, { cell: 'INS·Figure', kind: 'instance.saying', addr: `saying:${n}`, body: { by_log: true, n, ...more } });
+  const gone = say(0, { asker: 2 ** 22 + 1 }), here = say(1, { asker: process.pid, not: ['a.extra'] });
+  const stages = [{ stage: 'first', needs: [] }, { stage: 'extra', needs: [] }, { stage: 'x', needs: ['a.first'], optional: 'x:' }, { stage: 'y', needs: ['a.x'], optional: 'x:' }];
+  P.weave(h, { cell: 'SIG·Figure', kind: 'step.stages', addr: 'stages:a', body: { part: 'a', pid: 1, stages } });
+  for (const [kind, stage, cell] of [['step.done', 'first', 'SIG·Figure'], ['step.refused', 'x', 'NUL·Figure']]) P.weave(h, { cell, kind, addr: `${kind}:${stage}`, body: { saying: here.id, part: 'a', stage } });
+  const R = reading(P, dir); R.refresh();
+  const of = (s) => Object.fromEntries(R.stages(s).map((x) => [x.stage, x.state]));
+  assert.equal(of(gone).first, 'closed'); assert.ok(R.settled(gone));
+  assert.deepEqual(of(here), { first: 'done', extra: 'skipped', x: 'refused', y: 'blocked' }); assert.ok(R.settled(here));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
