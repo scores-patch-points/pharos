@@ -34,10 +34,11 @@ fs.rmSync(NEXT, { recursive: true, force: true }); fs.mkdirSync(NEXT, { recursiv
 // the trial has its own door, so the one in use goes on answering with the words it was started with; the data folder is shared, and only new files are put in it
 fs.copyFileSync(path.join(ROOT, "instance.config.json"), path.join(NEXT, "instance.config.json")); fs.mkdirSync(path.join(ROOT, "data"), { recursive: true }); fs.symlinkSync(path.join(ROOT, "data"), path.join(NEXT, "data"));
 // files are only ever replaced whole, never written into, so the trial can share the ones it does not change
-const share = (a, b) => { fs.mkdirSync(b, { recursive: true }); for (const f of fs.readdirSync(a, { withFileTypes: true })) f.isDirectory() ? share(path.join(a, f.name), path.join(b, f.name)) : fs.linkSync(path.join(a, f.name), path.join(b, f.name)); }; if (fs.existsSync(path.join(ROOT, "wiktionary"))) share(path.join(ROOT, "wiktionary"), path.join(NEXT, "wiktionary"));
+const share = (a, b) => { fs.mkdirSync(b, { recursive: true }); for (const f of fs.readdirSync(a, { withFileTypes: true })) f.isDirectory() ? share(path.join(a, f.name), path.join(b, f.name)) : f.isSymbolicLink() ? fs.symlinkSync(fs.readlinkSync(path.join(a, f.name)), path.join(b, f.name)) : fs.linkSync(path.join(a, f.name), path.join(b, f.name)); }; if (fs.existsSync(path.join(ROOT, "wiktionary"))) share(path.join(ROOT, "wiktionary"), path.join(NEXT, "wiktionary"));
 const stopDoor = () => { const f = path.join(NEXT, "run/door.pid"); if (fs.existsSync(f)) { try { process.kill(+fs.readFileSync(f, "utf8")); } catch { /* gone */ } fs.rmSync(f); } };
 const stay = (why) => { stopDoor(); die(`NOT TAKEN: ${why}. The one in use is untouched; the trial is in next/.`); };
 try {
+  if (PART !== null) for (const n of Object.keys(want).filter((k) => !k.includes(".") && k !== PART && fs.existsSync(path.join(ROOT, "parts", k)))) share(path.join(ROOT, "parts", n), path.join(NEXT, "parts", n)); // the parts that stay are not fetched or copied again
   fetchParts(NEXT, ownerOf(raw.from), { had: ROOT, ref: opt("--ref"), lock: want, kept }); lend(NEXT);
   const u = new URL(config(NEXT).door); u.port = String(+u.port + 1); process.env.ELINOR_DOOR = u.origin;
   await fetchData(NEXT); await install(NEXT);
