@@ -32,3 +32,30 @@ test('a saying whose asker is gone is left; a stage named in `not` is not asked 
   assert.deepEqual(of(here), { first: 'done', extra: 'skipped', x: 'refused', y: 'blocked' }); assert.ok(R.settled(here));
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('a need the other part does not have is not waited for, whichever of the two is the older; one that has not spoken, or is gone, still is', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tend-')), h = P.open('khora', { dir, writer: 'door', members: false });
+  declareMarks(P, h); P.weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: 'kind:instance.saying', body: { name: 'instance.saying', cell: 'INS·Figure' } });
+  const s = P.weave(h, { cell: 'INS·Figure', kind: 'instance.saying', addr: 'saying:0', body: { by_log: true } }), R = reading(P, dir);
+  const says = (part, pid, stages) => P.weave(h, { cell: 'SIG·Figure', kind: 'step.stages', addr: `stages:${part}:${pid}:${stages.length}`, body: { part, pid, stages } });
+  const of = () => { R.refresh(); return Object.fromEntries(R.stages(s).filter((x) => x.part === 'new').map((x) => [x.stage, x.state])); };
+  says('new', process.pid, [{ stage: 'extra', needs: ['old.lately'], optional: 'x:' }, { stage: 'after', needs: ['new.extra'] }, { stage: 'must', needs: ['old.lately'] }]);
+  assert.deepEqual(of(), { extra: 'waiting', after: 'waiting', must: 'waiting' }); // it has said nothing yet
+  says('old', 2 ** 22 + 1, []);
+  assert.deepEqual(of(), { extra: 'waiting', after: 'waiting', must: 'waiting' }); // that process is gone; the next may have the stage
+  says('old', process.pid, [{ stage: 'first', needs: [] }]);
+  assert.deepEqual(of(), { extra: 'blocked', after: 'ready', must: 'ready' });
+  says('old', process.pid, [{ stage: 'first', needs: [] }, { stage: 'lately', needs: [] }]);
+  assert.deepEqual(of(), { extra: 'waiting', after: 'waiting', must: 'waiting' }); // it has it: waited for as ever
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('every run says which version of the part, and of the log library, did it', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tend-')), h = P.open('khora', { dir, writer: 'door', members: false }), version = { commit: 'c'.repeat(40), changed: false };
+  declareMarks(P, h); P.weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: 'kind:instance.saying', body: { name: 'instance.saying', cell: 'INS·Figure' } });
+  P.weave(h, { cell: 'INS·Figure', kind: 'instance.saying', addr: 'saying:0', body: { by_log: true } });
+  let over = false; const going = tend({ P, dir, part: 'a', stages: [{ stage: 'first', needs: [] }], version, fold: async () => {}, stop: () => over }), R = reading(P, dir);
+  for (const t0 = Date.now(); Date.now() - t0 < 20000 && !(R.refresh(), R.of('step.done').length); ) await new Promise((r) => setTimeout(r, 10));
+  over = true; await going; const [b] = R.of('step.began'); fs.rmSync(dir, { recursive: true, force: true });
+  assert.deepEqual(b.body.version, version); assert.ok(b.body.log === null || /^[0-9a-f]{40}$/.test(b.body.log.commit));
+});
