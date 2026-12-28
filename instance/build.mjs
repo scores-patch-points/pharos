@@ -11,8 +11,8 @@ export function found(owner, ref = null) {
   const holds = (name, at) => { const r = run("gh", ["api", `repos/${owner}/${name}/contents/instance.json?ref=${at}`, "--jq", ".name"]); if (!r.ok && !r.err.includes("404")) throw new Error(`${name} could not be asked (is the network up?): ${r.err.split("\n")[0]}`); return r.ok; };
   return JSON.parse(list.out).filter((r) => r.defaultBranchRef?.name).flatMap((r) => (ref && holds(r.name, ref) ? [{ name: r.name, at: ref }] : holds(r.name, r.defaultBranchRef.name) ? [{ name: r.name, at: r.defaultBranchRef.name }] : [])).sort((x, y) => (x.name < y.name ? -1 : 1));
 }
-/** each comes without its history. `had`: an instance already here, so only what differs is sent for. `lock`: take those commits and no other */
-export function fetchParts(root, owner, { ref = null, had = null, lock = null } = {}) {
+/** each comes without its history. `had`: an instance already here, so only what differs is sent for. `lock`: take those commits and no other. `kept`: { part: folder }, a checkout that holds the commit asked for, should origin not give it */
+export function fetchParts(root, owner, { ref = null, had = null, lock = null, kept = {} } = {}) {
   const want = lock ? Object.keys(lock).filter((k) => !k.includes(".") && /^[0-9a-f]{40}$/.test(lock[k]) && fs.existsSync(path.join(had, "parts", k))).map((name) => ({ name, at: lock[name] })) /* regex-ok: a commit's own format */ : found(owner, ref);
   if (!want.length) throw new Error(`no repo of ${owner} holds instance.json`);
   for (const { name, at } of want) { const d = path.join(root, "parts", name), old = had && path.join(had, "parts", name), here = old && fs.existsSync(path.join(old, ".git"));
@@ -20,7 +20,7 @@ export function fetchParts(root, owner, { ref = null, had = null, lock = null } 
     const tmp = `${d}.coming`; fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true }); git("init", "-q", tmp); git("-C", tmp, "remote", "add", "origin", `https://github.com/${owner}/${name}.git`);
     if (here) git("-C", tmp, "fetch", "-q", "--depth", "1", `file://${old}`, "+HEAD:refs/had/before"); // kept under a name, or git does not say it has it and is sent the whole again
     const creds = ["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"];
-    try { git("-C", tmp, ...creds, "fetch", "-q", "--depth", "1", "origin", at); } catch (e) { if (!(here && lock)) throw new Error(`${name} could not be fetched (is the network up?): ${e.message.split(": ").at(-1)}`); git("-C", tmp, "fetch", "-q", "--depth", "1", `file://${old}`, at); }
+    try { git("-C", tmp, ...creds, "fetch", "-q", "--depth", "1", "origin", at); } catch (e) { if (!(here && lock)) throw new Error(`${name} could not be fetched (is the network up?): ${e.message.split(": ").at(-1)}`); git("-C", tmp, "fetch", "-q", "--depth", "1", `file://${kept[name] ?? old}`, at); }
     git("-C", tmp, "checkout", "-q", "--detach", "FETCH_HEAD"); fs.renameSync(tmp, d); console.log(`  ${name} at ${git("-C", d, "rev-parse", "HEAD").slice(0, 7)}`); }
 }
 const sum = async (p) => { const h = crypto.createHash("sha256"); for await (const c of fs.createReadStream(p)) h.update(c); return h.digest("hex"); };

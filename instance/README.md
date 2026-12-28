@@ -13,8 +13,12 @@ git clone https://github.com/<owner>/pharos && node pharos/instance/make.mjs <fo
 | `node parts/pharos/instance/start.mjs` | start: each part's own start step, then one sentence through the log. Whole or not at all |
 | `node parts/pharos/instance/say.mjs "…"` | say something in a terminal |
 | `node parts/pharos/instance/update.mjs` | build the current repos beside, start and test them there, take them only if all holds |
-| `node parts/pharos/instance/update.mjs --back` | put the one before back |
+| `node parts/pharos/instance/update.mjs --back` | put the one before back, all of it |
+| `node parts/pharos/instance/update.mjs --part janus [--at <commit>]` | put back one part alone; the others stay. It must start whole; the tests are not run |
 
 `instance.json`: `config` (defaults for instance.config.json), `env` (names every step is handed; `{here}`, `{root}`, `{config:key}`),
 `data` (release files), `install` and `start` (steps with `needs`/`makes`; each a process of its own), `saying` (the step that stays and takes a saying up off the log),
 `offers` (files another door may be handed by path, by role), `tests` (folders). A step is run when what it needs has been made: no step names another part.
+
+Any version of a part works with any version of another. Each update starts the new set once more with each changed part as it was, and says which could not be put back alone (`run/alone.json`). A version from before
+`instance.json` is started by what the one in use says of itself; `lock.json` then names whose words those are (`<part>.instance`).
