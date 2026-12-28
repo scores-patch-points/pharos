@@ -1,0 +1,9 @@
+{
+ "env": {
+  "PHAROS_HOME": "{here}",
+  "PHAROS_REPO": "{here}"
+ },
+ "tests": [
+  "test"
+ ]
+}
