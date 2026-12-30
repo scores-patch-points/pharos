@@ -20,7 +20,7 @@ git clone https://github.com/<owner>/pharos && node pharos/instance/make.mjs <fo
 `data` (release files), `install` and `start` (steps with `needs`/`makes`; each a process of its own), `saying` (the step that stays and takes a saying up off the log),
 `offers` (files another door may be handed by path, by role), `tests` (folders). A step is run when what it needs has been made: no step names another part.
 
-An edition is named by the instance and a version number for each repo, its count of commits: `Elinor:37.108.120`, in the order `edition` in a repo's config says. `start.mjs` prints it.
+An edition is named by the instance and a version number for each repo, its count of commits: `Elinor:37.108.120`, for the repos `edition` in a repo's config lists (those that make what is said), in that order. `start.mjs` prints it.
 
 Any version of a part works with any version of another. Each update starts the new set once more with each changed part as it was, and says which could not be put back alone (`run/alone.json`). A version from before
 `instance.json` is started by what the one in use says of itself; `lock.json` then names whose words those are (`<part>.instance`).

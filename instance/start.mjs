@@ -50,7 +50,7 @@ if (voids.center) { const h = P.open("start", { dir: HUB, writer: "start" }); if
 console.log(`  void  center        ${voids.center ? `defined, ${filled.length} joined to it, nothing in it` : "never defined"}`);
 if (filled.length !== all.length && !failed.length) failed.push(...VOIDS.filter((v) => !filled.includes(v)));
 // WHICH EDITION THIS IS (owner, 2026-12-29). A repo's version is a plain number: how many commits it holds at the one in use. An edition is the instance's name and those numbers, in
-// the order a repo's config says (`edition`, a list of repos; any not listed follow by name): Elinor:37.108.120. A checkout with its history counts them itself; one without asks
+// the order a repo's config says (`edition`): Elinor:37.108.120. The list is the repos that make what is said; one not listed (a screen, a map) is no part of the name. With no list, all. A checkout with its history counts them itself; one without asks
 // its origin once and keeps the answer in its own git config. "?" is not known (no network yet); "+" is a repo changed since its commit
 const numberOf = (p) => { const try_ = (f) => { try { return f(); } catch { return ""; } }, sha = seen[p.name]; let n = try_(() => git(p.dir, "config", "--get", "elinor.version"));
   if (n.split(" ")[1] === sha) n = n.split(" ")[0];
@@ -59,7 +59,7 @@ const numberOf = (p) => { const try_ = (f) => { try { return f(); } catch { retu
     n = at ? try_(() => { const r = execFileSync("gh", ["api", "-i", `repos/${at}/commits?sha=${sha}&per_page=1`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 15000 }); return /[?&]page=(\d+)>; rel="last"/.exec(r)?.[1] ?? "1"; }) : ""; // regex-ok: the Link header's own format
     if (n) try_(() => git(p.dir, "config", "elinor.version", `${n} ${sha}`)); }
   return n ? Number(n) : null; };
-const order = [...new Set([...(cfg.edition ?? []), ...all.map((p) => p.name)])].filter((n) => all.some((p) => p.name === n)), versions = failed.length ? {} : Object.fromEntries(order.map((n) => [n, numberOf(all.find((p) => p.name === n))]));
+const order = (cfg.edition ?? all.map((p) => p.name)).filter((n) => all.some((p) => p.name === n)), versions = failed.length ? {} : Object.fromEntries(order.map((n) => [n, numberOf(all.find((p) => p.name === n))]));
 const edition = `${cfg.name ?? "instance"}:${order.map((n) => `${versions[n] ?? "?"}${seen[`${n}.changed`] === "no" ? "" : "+"}`).join(".")}`;
 const pass = path.join(RUN, "instance.json"); if (failed.length) { fs.rmSync(pass, { force: true }); console.log(`\nNOT STARTED: ${failed.join(", ")}. Nothing may be read.`); process.exit(1); }
 fs.writeFileSync(path.join(RUN, "env.json"), JSON.stringify(env, null, 1));
