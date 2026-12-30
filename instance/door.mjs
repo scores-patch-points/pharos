@@ -48,6 +48,8 @@ export async function openDoor({ language = null, can = null, hub = path.join(RU
     if (!read) { read = true; gaps.push(...(last("gaps", null)?.body.gaps ?? [])); }
     for (const x of stages) if (x.optional && x.state === "refused") { const g = `${x.optional} ${`${x.part} refused "${x.stage}": ${refused(x)}`.slice(0, 200)}`; if (!gaps.some((y) => y.startsWith(x.optional))) gaps.push(g); for (const y of stages) if (y.optional === x.optional) off.add(`${y.part}.${y.stage}`); }
     const said = last("reply", s.id); if (!said) throw new Error("no reply: every stage is settled and there is none on the log");
+    // A TEXT FOUND INSIDE THE SAYING (a part declares where it writes one: `door.inside`) is said to them all as a saying of its own, once, so that it can be asked about. It says which saying it was in
+    const inner = last("inside", s.id); if (inner?.body.text) { const { language: _, ...b } = s.body, t = P.weave(h, { cell: KINDS["instance.saying"], kind: "instance.saying", addr: `inside:${s.id}`, of: [s.id, inner.id], body: { ...b, language, text: inner.body.text, inside: s.id } }); try { await steps.settle(h, t); } catch (e) { gaps.push(`what was found inside could not be taken up: ${e.message}`.slice(0, 200)); } }
     const tongue = language ?? last("language", s.id)?.body.language ?? null; // as given, else as the reader told it
     // what she said is the entry as it stands; which language it was in rides beside it, for the frame (words), and is on the log already
     // the rows of what was said, from the one reader, by the log: the door asks what a saying is without a reader of its own. A reader that gives none leaves the door to read for itself
