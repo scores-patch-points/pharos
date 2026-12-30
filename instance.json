@@ -3,6 +3,7 @@
   "PHAROS_HOME": "{here}",
   "PHAROS_REPO": "{here}"
  },
+ "how": "Write it here in plain sentences: first what is so, then your question. A row of numbers, a cipher or a sum can be written just as it is.",
  "tests": [
   "test"
  ]
