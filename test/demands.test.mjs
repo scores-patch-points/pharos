@@ -11,3 +11,8 @@ test("laid on the stack they lie on the Declaration; nothing goes above once the
     const id = G.list.find((e) => e.body.name === DEMANDS.name).id; P.weave(h, { cell: "NUL·Figure", kind: "retract", addr: `retract:${id}`, of: [id], body: { why: "argued away" } }); const K = groundOf(P, h); assert.equal(K.has("above"), false); assert.throws(() => K.open("above"), /under it is missing/); assert.equal(firstDemands().demands.length, 78);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('the Declaration is held in the languages of the library, thirty Articles each, and only as it was laid down', async () => {
+  const { firstEditions, EDITIONS } = await import('../lib/demands.mjs'), spa = firstEditions('spa'); assert.equal(spa.length, 1); assert.equal(spa[0].articles.length, 30); assert.match(spa[0].articles[3][1], /esclavitud/); assert.ok(Object.isFrozen(spa[0].articles[3])); assert.deepEqual(firstEditions('zxx'), []); // regex-ok: the edition's own word
+  assert.equal(firstEditions('eng')[0].sha256, 'fa8f02cc4a4e45b284aa3fccae3f9c6218b1b2cf9efa22f22a6ffc1121fc723d'); const b = Buffer.from(EDITIONS.bytes()); b[b.length - 5] ^= 1; assert.throws(() => firstEditions('spa', b), /refused/); // regex-ok: our own words
+});
