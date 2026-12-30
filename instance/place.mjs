@@ -31,13 +31,14 @@ export function offer(role, root = ROOT) {
   const got = parts(root).filter((p) => p.offers?.[role]); if (got.length > 1) throw new Error(`refused: ${got.map((p) => p.name).join(" and ")} both offer "${role}"`);
   return got.length ? path.join(got[0].dir, got[0].offers[role]) : null;
 }
-/** run `steps` (each { needs, makes, ... }) as soon as what each needs has been made, together where they can; nobody sets an order. → the names of those that failed */
+/** run `steps` (each { needs, after, makes, ... }) as soon as what each needs has been made, together where they can; nobody sets an order. → the names of those that failed.
+ *  `after`: waited for while a step here may still make it, and gone without where none does (a part put back to a version that made no such thing stops nobody); that step then says itself what it went without */
 export async function byNeed(steps, run, made = new Set()) {
   const waiting = [...steps], going = new Set(), bad = [], can = new Set(steps.flatMap((s) => s.makes ?? []));
   await new Promise((done) => {
     const look = () => {
-      for (const s of [...waiting]) if ((s.needs ?? []).every((n) => made.has(n))) { waiting.splice(waiting.indexOf(s), 1); going.add(s); run(s).then((ok) => { going.delete(s); if (ok) for (const m of s.makes ?? []) made.add(m); else bad.push(s.name); look(); }, (e) => { going.delete(s); console.error(String(e?.message ?? e)); bad.push(s.name); look(); }); }
-      if (!going.size) { for (const s of waiting) bad.push(`${s.name} (needs ${(s.needs ?? []).filter((n) => !made.has(n)).join(", ")}${(s.needs ?? []).some((n) => !can.has(n) && !made.has(n)) ? ", which nothing makes" : ""})`); done(); }
+      for (const s of [...waiting]) if ((s.needs ?? []).every((n) => made.has(n)) && (s.after ?? []).every((n) => made.has(n) || ![...waiting, ...going].some((o) => o !== s && o.makes?.includes(n)))) { waiting.splice(waiting.indexOf(s), 1); going.add(s); run(s).then((ok) => { going.delete(s); if (ok) for (const m of s.makes ?? []) made.add(m); else bad.push(s.name); look(); }, (e) => { going.delete(s); console.error(String(e?.message ?? e)); bad.push(s.name); look(); }); }
+      if (!going.size) { for (const s of waiting) bad.push(`${s.name} (needs ${[...(s.needs ?? []), ...(s.after ?? [])].filter((n) => !made.has(n)).join(", ")}${(s.needs ?? []).some((n) => !can.has(n) && !made.has(n)) ? ", which nothing makes" : ""})`); done(); }
     };
     look();
   });
