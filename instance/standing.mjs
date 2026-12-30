@@ -7,8 +7,10 @@
 // EACH IS STARTED ONCE WHEN THE INSTANCE OPENS, wanted or not: it says on the log that it is here (which reader reads, by which tables), and takes up what was left.
 // ONE SET FOR ONE LOG: whoever opens the log first claims it (`.claim-standing`, lib/tend.mjs claim) and keeps it until it is gone; then the next door open on it takes over. They end with the process that started them.
 // One that stops while it is wanted is started again, TRIES times for the same want, and that it stopped is said each time. What it was asked then stands open on the log: the next instance takes it up.
+// SOMEBODY SPEAKING GOES FIRST: the door marks the log while a saying is under way (lib/tend.mjs speaking), a step lets it go by before its next piece of work (giveWay), and all of them run at the lowest priority.
+// NOTHING IS LEARNT TWICE: a step writes each piece of its work on the log as it is done, so whatever stopped it, the next start goes on from the last piece.
 // The log is followed a stretch at a time and only the kinds, ids and answers are kept, so that watching costs next to nothing beside the log's size.
-// TYPED GAPS: REST and TRIES are typed in, not measured. A door that says one thing and closes (say.mjs) may close before a new language is learnt; what was learnt by then is kept.
+// TYPED GAPS: REST and TRIES are typed in, not measured. A door that says one thing and closes (say.mjs) may close before a new language is learnt; each piece done by then is kept, but a piece longer than that door stands open is begun again each time (the longest, over the whole dictionary, takes some 15 s).
 import fs from "node:fs"; import path from "node:path"; import os from "node:os"; import { spawn } from "node:child_process";
 import { claim } from "../lib/tend.mjs"; import { entryRecord, fileEntries, frameRecord, phbFrom, textsOf } from "../lib/pharos.mjs"; import { parts } from "./place.mjs";
 export const REST = 60, TRIES = 3, STRETCH = 1 << 24, ENTRY = 1;
@@ -37,11 +39,11 @@ export function openStanding({ dir, steps, envFor, note = () => {}, say = (t) =>
     for (const x of S) { const { answers = {}, wakes = [] } = x.s; for (const [ask, ans] of Object.entries(answers)) { if (e.kind.endsWith(ask) && !answered.has(e.id)) { x.open.set(e.id, ans); x.tries = 0; } if (e.kind === ans && typeof e.body?.ask === "string") { answered.add(e.body.ask); x.open.delete(e.body.ask); } } if (wakes.includes(e.kind)) { x.woken = true; x.tries = 0; } }
     if (e.kind === "retract") for (const id of e.of ?? []) for (const x of S) x.open.delete(id);
   });
-  const busy = () => fs.readdirSync(dir).some((f) => { if (!f.startsWith(".claim-") || f === ".claim-standing") return false; try { process.kill(Number(fs.readFileSync(path.join(dir, f), "utf8")), 0); return true; } catch (e) { return e.code === "EPERM"; } });
+  const busy = () => fs.readdirSync(dir).some((f) => { if (!f.startsWith(".claim-") || f === ".claim-standing" || f.startsWith(".claim-speaking-")) return false; try { process.kill(Number(fs.readFileSync(path.join(dir, f), "utf8")), 0); return true; } catch (e) { return e.code === "EPERM"; } });
   const wanted = (x) => x.open.size > 0 || x.woken;
   function start(x) {
     const { s } = x, env = envFor(s); note(`${s.part}.${s.name}`, env); const c = spawn(process.execPath, ["--optimize-for-size", path.join(s.dir, s.file), dir, "--stay", ...(s.args ?? [])], { cwd: s.dir, env, stdio: ["pipe", "pipe", "pipe"] }); x.child = c; x.still = Date.now(); x.sent = false; x.said = false; let err = "";
-    try { os.setPriority(c.pid, 5); } catch { /* whoever is speaking goes first, where the machine allows it */ }
+    try { os.setPriority(c.pid, 19); } catch { /* whoever is speaking goes first; where the machine does not allow it, giveWay alone sees to that */ }
     c.stdout.on("data", () => { x.said = true; }); /* its first line: it is here, and has looked at the log once */ c.stderr.on("data", (d) => { err = (err + d).slice(-400); }); c.stdin.on("error", () => {});
     const end = (why) => { if (x.child !== c) return; x.child = null; if (over || x.sent) return; x.tries++; say(`${s.part}: its standing step "${s.name}" stopped (${why})${err.trim() ? `: ${err.trim().split("\n").at(-1)}` : ""}${x.tries >= TRIES ? "; it is not started again until something new is asked" : ""}`); };
     c.on("error", (e) => end(e.message)); c.on("exit", (code, sig) => end(`exit ${code ?? sig}`)); c.unref(); for (const io of [c.stdin, c.stdout, c.stderr]) io.unref?.();

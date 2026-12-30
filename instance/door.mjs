@@ -41,7 +41,8 @@ export async function openDoor({ language = null, can = null, hub = path.join(RU
   const gaps = [], off = new Set(); let line = Promise.resolve(), read = false;
   /** hear(text, who, whose, locale) → { said: [ { text, act, ... } ], read, gaps, recall? } — one at a time: the log is one. `whose`: the person this talk belongs to, if the door knows; used only where `earlierTalk` is on */
   const hear = (text, who = "someone", whose = null, locale = null) => (line = line.then(() => turn(text, who, whose, locale), () => turn(text, who, whose, locale)));
-  async function turn(text, who, whose, sent) {
+  async function turn(...a) { const over = P.speaking?.(hub); try { return await taken(...a); } finally { over?.(); } } // what is learnt between sayings gives way to this
+  async function taken(text, who, whose, sent) {
     await steps.ready();
     const clock = observed(now()), h = open(), all = P.entries(h), source = `asker:${who}`;
     const s = P.weave(h, { cell: KINDS["instance.saying"], kind: "instance.saying", addr: `saying:${source}:${all.filter((e) => !e.kind.startsWith("step.")).length}`, of: [record(h, all).id],

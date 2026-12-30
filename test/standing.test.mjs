@@ -28,3 +28,12 @@ test('following a log gives every entry once, as it grows, whatever the stretch 
   const T = setUp(), got = [], F = follow(T.log, (e) => got.push(e.id)); F.more(); for (let i = 0; i < 50; i++) { T.ask({ text: 'x'.repeat(i * 40) }); if (i % 7 === 0) F.more(); } F.more(); assert.equal(F.more(), 0);
   assert.deepEqual([...got].sort(), P.entries(T.h).map((e) => e.id).sort()); fs.rmSync(T.dir, { recursive: true, force: true });
 });
+test('whoever speaks goes first: a step lets the saying go by; a door that is gone holds nobody up, and speaking is not work left to do', async () => {
+  const T = setUp(), a = T.open(); try {
+    let went = false; const over = P.speaking(T.log), way = P.giveWay(T.log).then(() => { went = true; }); await rest(150); assert.equal(went, false); assert.equal(await a.wait(5000), true); over(); await way; assert.equal(went, true);
+    fs.writeFileSync(path.join(T.log, '.claim-speaking-1x'), '999999999'); await P.giveWay(T.log); fs.writeFileSync(path.join(T.log, '.claim-speaking-2x'), ''); await P.giveWay(T.log); await P.giveWay(path.join(T.log, 'not-there'));
+  } finally { a.close(); fs.rmSync(T.dir, { recursive: true, force: true }); }
+});
+test('what was asked and not answered when an instance ended is taken up by the next one, and what was answered is not done again', async () => {
+  const T = setUp(), a = T.open(); try { const e = T.ask(); assert.ok(await until(() => T.all('toy.done').some((x) => x.body.ask === e.id))); a.close(); const f = T.ask(), b = T.open(); try { assert.ok(await until(() => T.all('toy.done').some((x) => x.body.ask === f.id))); assert.equal(await b.wait(5000), true); assert.deepEqual(T.all('toy.done').map((x) => x.body.ask), [e.id, f.id]); } finally { b.close(); } } finally { a.close(); fs.rmSync(T.dir, { recursive: true, force: true }); }
+});
