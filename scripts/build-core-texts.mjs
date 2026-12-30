@@ -1,0 +1,18 @@
+#!/usr/bin/env node
+// build-core-texts.mjs <cut.json> <marks.json> <library> <folder of the texts that are not the library's> -> lib/first/core-texts.json.br: THE TEXTS SHE HOLDS BESIDE THE DECLARATION (lib/core-texts.mjs), as positions in
+// files named by their hash, and no word of any of them. cut.json is what cut-core-texts.py found; marks.json is what a person marked by hand on the English of each: which places give a reason and demand nothing, which
+// say a right somebody has, and what a place wants not to be, by the word it names it with (`thing`), whom
+// it is then done to (`to`, its own words; `sorts`, WordNet's), or `doing`: the doing itself, whatever it is done to ("you shall not steal"). An edition's file goes into lib/first/core/ only where its terms are open.
+import fs from "node:fs"; import path from "node:path"; import { createHash } from "node:crypto"; import { brotliCompressSync, constants as Z } from "node:zlib"; import { allows } from "../lib/terms.mjs"; import { joined } from "../lib/core-texts.mjs";
+const [cutF, marksF, libF, textsF] = process.argv.slice(2), openF = textsF; if (!textsF) { console.error("refused: node scripts/build-core-texts.mjs <cut.json> <marks.json> <library> <folder of texts>"); process.exit(2); }
+const sha = (b) => createHash("sha256").update(b).digest("hex"), cut = JSON.parse(fs.readFileSync(cutF, "utf8")), marks = JSON.parse(fs.readFileSync(marksF, "utf8")), here = new URL("../lib/first/core/", import.meta.url), out = [];
+for (const T of cut.texts) { const { editions, right = [], reasons = [], ...about } = T, eng = editions[0], M = marks[T.id] ?? {}, names = Object.keys(eng.places), of = M.forbids ?? {}, eText = eng.folder === "texts" ? path.join(textsF, eng.file) : path.join(libF, eng.file), chars = [...fs.readFileSync(eText, "utf8")];
+  for (const [p, f] of Object.entries(of)) if (f.thing && !joined(eng.places[p].map(([a, z]) => chars.slice(a, z).join(""))).toLowerCase().includes(f.thing)) { console.error(`refused: ${T.id} ${p} does not say "${f.thing}"`); process.exit(1); }
+  for (const p of [...(right === "all" ? [] : right), ...reasons, ...Object.keys(of)]) if (!names.includes(p)) { console.error(`refused: ${T.id} has no place ${p}`); process.exit(1); }
+  const rights = new Set(M.right ?? (right === "all" ? names : right)), why = new Set(reasons);
+  out.push({ ...about, places: names.map((p) => ({ place: p, is: why.has(p) ? "reason" : "demand", ...(rights.has(p) && !why.has(p) ? { right: true } : {}), ...(of[p] ? { forbids: of[p] } : {}) })), editions: editions.map(({ folder, places, terms, ...e }) => { const open = allows(terms.licence) === "open" && openF && folder === "texts";
+    if (open) { const b = fs.readFileSync(path.join(openF, e.file)); if (sha(b) !== e.sha256) throw new Error(`${e.file} is not what was cut`); fs.mkdirSync(here, { recursive: true }); fs.writeFileSync(new URL(`${e.sha256.slice(0, 16)}.txt`, here), b); }
+    return { ...e, at: open ? "here" : folder === "library" ? "library" : "not published", terms, places: e.gap ? {} : places }; }) }); }
+const bytes = Buffer.from(JSON.stringify({ schema: "CoreTexts@1", says: "texts held beside the Declaration: where each place stands in each edition, in characters of the file its sha256 names; no words of the texts", texts: out }).replace(/\{"file"/g, '\n{"file"'));
+fs.writeFileSync(new URL("../lib/first/core-texts.json.br", import.meta.url), brotliCompressSync(bytes, { params: { [Z.BROTLI_PARAM_QUALITY]: 11, [Z.BROTLI_PARAM_SIZE_HINT]: bytes.length } }));
+console.log(out.length, "texts,", out.reduce((n, t) => n + t.places.length, 0), "places,", out.reduce((n, t) => n + t.editions.length, 0), "editions,", bytes.length, "bytes, sha256", sha(bytes));
