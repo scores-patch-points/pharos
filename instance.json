@@ -2,7 +2,7 @@
  "env": {
   "PHAROS_HOME": "{here}",
   "PHAROS_REPO": "{here}",
-  "CORE_TEXTS": "{config:zenodotus}:{root}/data/core-texts"
+  "CORE_TEXTS": "{config:zenodotus}:{config:zenodotus}/06-government-legal/charters/core-texts:{root}/data/core-texts"
  },
  "how": "Write it here in plain sentences: first what is so, then your question. A row of numbers, a cipher or a sum can be written just as it is.",
  "tests": [
