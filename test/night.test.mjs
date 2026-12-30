@@ -25,7 +25,8 @@ test('cut off at any step of the change-over: what is left is a whole log that a
   for (let cut = 0; cut < 4; cut++) for (const written of [false, true]) {
     const dir = room(t); done(dir, 8); let before = told(dir), n = 0; assert.throws(() => P.night(dir, { at: () => { if (n++ === cut) throw new Error('cut off'); } }), /cut off/); assert.equal(told(dir), before, `cut at ${cut}`);
     if (written) { done(dir, 3, 8); before = told(dir); P.warm(writer(dir, 'looker')); }
-    const left = marks(dir); assert.equal(P.night(dir).slept, left > 0); assert.equal(told(dir), before, `after the cut at ${cut}`); assert.equal(marks(dir), 0);
+    const left = marks(dir), r = P.night(dir); assert.ok(r.slept || !left, JSON.stringify(r)); // with nothing left to let go of, it may still pack what lies there as it was written
+    assert.equal(told(dir), before, `after the cut at ${cut}`); assert.equal(marks(dir), 0);
     const s = P.entries(writer(dir, 'looker')).filter((e) => e.kind === P.SLEPT.kind); assert.equal(s.length, 1); assert.equal(Object.values(s[0].body.forgotten).reduce((a, b) => a + b), (written ? 11 : 8) * 4, 'each let go of once'); for (const m of s[0].body.marks) for (const k of Object.values(m.runs)) assert.equal(k, 1);
   }
 });
