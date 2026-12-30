@@ -13,13 +13,13 @@ const stepsOf = () => Object.fromEntries(parts().filter((p) => p.saying).map((p)
 export const lacking = () => { const S = Object.values(stepsOf()); return [...S.filter((s) => !fs.existsSync(path.join(s.dir, s.file))).map((s) => `${s.part} (no ${s.file})`), ...(S.length ? [] : ["no repo here declares a saying step"])]; };
 const SHELL = ["PATH", "HOME", "TMPDIR", "TRACE_OUT", "TRACE_BASE", "STEP_JITTER_MS", "STEP_JITTER_SEED", "PHAROS_NO_SLEEP"];
 // each step is handed the names it declares (`given`), the log library, this shell's few, and those of the shell it asks for (`shell`). {hub} is the folder of the instance's log
-function envFor(s, hub) {
+export function envFor(s, hub) {
   const all = readJson(path.join(RUN, "env.json")), cfg = config(), env = { PHAROS_LIB: all.PHAROS_LIB };
   for (const k of [...SHELL, ...(s.shell ?? [])]) if (process.env[k]) env[k] = process.env[k]; for (const k of s.given ?? []) if (all[k]) env[k] = all[k];
   for (const [k, v] of Object.entries(s.env ?? {})) env[k] = String(v).replaceAll("{hub}", hub).replaceAll("{run}", RUN).replace(/\{config:([\w.]+)\}/g, (_, key) => key.split(".").reduce((o, x) => o?.[x], cfg)); // regex-ok: a placeholder of the manifest's own format
   return env;
 }
-const noted = (name, env) => { const f = path.join(RUN, "parts-env.json"); let all = {}; try { all = JSON.parse(fs.readFileSync(f, "utf8")); } catch { /* first */ } all[name] = Object.keys(env).sort(); fs.writeFileSync(f, JSON.stringify(all, null, 1)); };
+export const noted = (name, env) => { const f = path.join(RUN, "parts-env.json"); let all = {}; try { all = JSON.parse(fs.readFileSync(f, "utf8")); } catch { /* first */ } all[name] = Object.keys(env).sort(); fs.writeFileSync(f, JSON.stringify(all, null, 1)); };
 const quiet = (text) => text.split("\n").filter((l) => l && !l.startsWith("pharos: members_not_given")).join("\n"); // no roster is named on purpose: the instance starts every step itself
 // each part is run lean (2026-12-27): V8 keeps its heap small. Measured on eight everyday sayings: all of her 2.2 GB to 1.6 GB, the same replies
 const LEAN = ["--optimize-for-size"];

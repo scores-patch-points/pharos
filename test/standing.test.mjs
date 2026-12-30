@@ -1,0 +1,30 @@
+// standing: a declared step is started, answers, is sent home when nothing is wanted, and is started again when it is; two openers of one log have one set between them. A toy part; no one's code.
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { pathToFileURL, fileURLToPath } from 'node:url';
+import * as P from '../lib/pharos.mjs'; import { follow, openStanding } from '../instance/standing.mjs';
+const LIB = pathToFileURL(fileURLToPath(new URL('../lib/pharos.mjs', import.meta.url))).href, rest = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (f, ms = 15000) => { for (const t = Date.now(); Date.now() - t < ms; await rest(20)) if (f()) return true; return false; };
+const STEP = `const P = await import(process.env.LIB), dir = process.argv[2], h = P.open('k', { dir, writer: 'toy', members: false }), done = new Set();
+for (const k of ['toy.here', 'toy.done']) if (!P.hasKind(h, k)) P.weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: 'kind:' + k, body: { name: k, cell: 'INS·Figure' } });
+P.weave(h, { cell: 'INS·Figure', kind: 'toy.here', addr: 'here:' + process.pid, body: { pid: process.pid } }); console.log('here'); process.stdin.resume(); process.stdin.on('end', () => process.exit(0));
+for (;;) { for (const e of P.entries(h)) if (e.kind === 'other.to_do' && !done.has(e.id)) { done.add(e.id); if (P.entries(h).some((x) => x.kind === 'toy.done' && x.body.ask === e.id)) continue; if (e.body.die && !P.entries(h).some((x) => x.kind === 'toy.here' && x.body.pid !== process.pid)) process.exit(3); P.weave(h, { cell: 'INS·Figure', kind: 'toy.done', addr: 'done:' + e.id, of: [e.id], body: { ask: e.id } }); } await new Promise((r) => setTimeout(r, 20)); }`;
+const setUp = () => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'standing-')), at = path.join(dir, 'part'), log = path.join(dir, 'log'); fs.mkdirSync(at); fs.mkdirSync(log); fs.writeFileSync(path.join(at, 'step.mjs'), STEP);
+  const h = P.open('k', { dir: log, writer: 'asker', members: false }); P.weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: 'kind:other.to_do', body: { name: 'other.to_do', cell: 'INS·Figure' } });
+  const said = [], open = () => openStanding({ dir: log, steps: [{ part: 'toy', name: 'does', dir: at, file: 'step.mjs', answers: { '.to_do': 'toy.done' }, rest: 0.3 }], envFor: () => ({ LIB, PATH: process.env.PATH }), say: (t) => said.push(t), every: 30 });
+  let n = 0; const ask = (more = {}) => P.weave(h, { cell: 'INS·Figure', kind: 'other.to_do', addr: `to_do:${n++}`, body: { n, ...more } }), all = (k) => P.entries(h).filter((e) => e.kind === k); return { dir, log, h, open, ask, all, said }; };
+
+test('started once when the log is opened, sent home at rest, started again when something is asked, and one set for one log', async () => {
+  const T = setUp(), a = T.open(), b = T.open(); try {
+    assert.ok(await until(() => T.all('toy.here').length === 1)); assert.deepEqual(Object.keys(b.running()), []); // the first to open it has them
+    assert.ok(await until(() => !Object.keys(a.running()).length)); assert.equal(await a.wait(5000), true);
+    const e = T.ask(); assert.ok(await until(() => T.all('toy.done').some((x) => x.body.ask === e.id))); assert.equal(T.all('toy.here').length, 2);
+    a.close(); const f = T.ask(); assert.ok(await until(() => T.all('toy.done').some((x) => x.body.ask === f.id))); assert.equal(T.all('toy.here').length, 3); // the other door took over
+    assert.deepEqual(T.said, []);
+  } finally { a.close(); b.close(); fs.rmSync(T.dir, { recursive: true, force: true }); }
+});
+test('one that stops while it is wanted is started again, and that is said', async () => {
+  const T = setUp(), a = T.open(); try { const e = T.ask({ die: true }); assert.ok(await until(() => T.all('toy.done').some((x) => x.body.ask === e.id))); assert.equal(T.said.length, 1); assert.match(T.said[0], /exit 3/); } finally { a.close(); fs.rmSync(T.dir, { recursive: true, force: true }); }
+});
+test('following a log gives every entry once, as it grows, whatever the stretch it is read by', () => {
+  const T = setUp(), got = [], F = follow(T.log, (e) => got.push(e.id)); F.more(); for (let i = 0; i < 50; i++) { T.ask({ text: 'x'.repeat(i * 40) }); if (i % 7 === 0) F.more(); } F.more(); assert.equal(F.more(), 0);
+  assert.deepEqual([...got].sort(), P.entries(T.h).map((e) => e.id).sort()); fs.rmSync(T.dir, { recursive: true, force: true });
+});
