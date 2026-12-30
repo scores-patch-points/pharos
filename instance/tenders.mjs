@@ -38,6 +38,7 @@ export async function tendersFor(dir, front) {
   const gone = lacking(); if (gone.length) throw new Error(`refused: not every part here has its saying step: ${gone.join(", ")}`);
   const STEPS = stepsOf(), env = readJson(path.join(RUN, "env.json")), P = await import(env.PHAROS_LIB); // the log library, and nothing of any part
   fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(path.join(front, "chatter"), { recursive: true });
+  P.givePieces?.(dir, path.join(RUN, "pieces")); // what a part made and can make again is kept once for all talks
   P.declareMarks(P, P.open("khora", { dir, writer: "elinor", members: false })); // the kinds stand before any part looks
   const R = P.reading(P, dir); if (!SETS.has(dir)) SETS.set(dir, new Map()); const procs = SETS.get(dir);
   // a set whose words about its stages are not on this log was started for a folder since replaced
