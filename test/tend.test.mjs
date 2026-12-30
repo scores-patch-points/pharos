@@ -56,6 +56,6 @@ test('every run says which version of the part, and of the log library, did it',
   P.weave(h, { cell: 'INS·Figure', kind: 'instance.saying', addr: 'saying:0', body: { by_log: true } });
   let over = false; const going = tend({ P, dir, part: 'a', stages: [{ stage: 'first', needs: [] }], version, fold: async () => {}, stop: () => over }), R = reading(P, dir);
   for (const t0 = Date.now(); Date.now() - t0 < 20000 && !(R.refresh(), R.of('step.done').length); ) await new Promise((r) => setTimeout(r, 10));
-  over = true; await going; const [b] = R.of('step.began'); fs.rmSync(dir, { recursive: true, force: true });
+  over = true; await going; const [d] = R.of('step.done'), b = R.of('step.stages').find((e) => e.id === d.body.by_stages); assert.equal(R.of('step.began').length, 0, 'that it began is told by its being done'); fs.rmSync(dir, { recursive: true, force: true });
   assert.deepEqual(b.body.version, version); assert.ok(b.body.log === null || /^[0-9a-f]{40}$/.test(b.body.log.commit));
 });

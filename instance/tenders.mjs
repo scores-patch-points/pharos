@@ -11,7 +11,7 @@ import fs from "node:fs"; import path from "node:path"; import { spawn } from "n
 const stepsOf = () => Object.fromEntries(parts().filter((p) => p.saying).map((p) => [p.saying.name, { part: p.name, dir: p.dir, ...p.saying }]));
 /** why a saying cannot go by the log here: [] when it can */
 export const lacking = () => { const S = Object.values(stepsOf()); return [...S.filter((s) => !fs.existsSync(path.join(s.dir, s.file))).map((s) => `${s.part} (no ${s.file})`), ...(S.length ? [] : ["no repo here declares a saying step"])]; };
-const SHELL = ["PATH", "HOME", "TMPDIR", "TRACE_OUT", "TRACE_BASE", "STEP_JITTER_MS", "STEP_JITTER_SEED"];
+const SHELL = ["PATH", "HOME", "TMPDIR", "TRACE_OUT", "TRACE_BASE", "STEP_JITTER_MS", "STEP_JITTER_SEED", "PHAROS_NO_SLEEP"];
 // each step is handed the names it declares (`given`), the log library, this shell's few, and those of the shell it asks for (`shell`). {hub} is the folder of the instance's log
 function envFor(s, hub) {
   const all = readJson(path.join(RUN, "env.json")), cfg = config(), env = { PHAROS_LIB: all.PHAROS_LIB };
