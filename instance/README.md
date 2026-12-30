@@ -18,7 +18,7 @@ git clone https://github.com/<owner>/pharos && node pharos/instance/make.mjs <fo
 | `node parts/pharos/instance/update.mjs --part janus [--at <commit>]` | put back one part alone; the others stay. It must start whole; the tests are not run |
 
 `instance.json`: `config` (defaults for instance.config.json), `env` (names every step is handed; `{here}`, `{root}`, `{config:key}`),
-`data` (release files), `install` and `start` (steps with `needs`/`makes`; each a process of its own), `saying` (the step that stays and takes a saying up off the log),
+`data` (release files), `install` and `start` (steps with `needs`/`after`/`makes`, `after` being waited for only where something makes it; each a process of its own), `saying` (the step that stays and takes a saying up off the log),
 `standing` (steps that answer what other parts ask on the instance's log between sayings, and learn: started when wanted, sent home when not; `standing.mjs`),
 `offers` (files another door may be handed by path, by role), `tests` (folders). A step is run when what it needs has been made: no step names another part.
 
