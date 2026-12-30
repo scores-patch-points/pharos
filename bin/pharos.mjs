@@ -44,6 +44,7 @@ Library commands (the shared log):
   fold [--cell C] [--kind K] [--addr A]
   status                               (no door argument) the log's status
   merge <otherDir>                     union another pharos dir into this one
+  allyo <newDir> --dir D               sleep: the log in D, lighter, written to newDir; D is only read
   install <repoDir>                    legacy: write pharos.json + holon.json stub
   undo <repoDir>                       legacy: remove exactly what install wrote
 
@@ -108,6 +109,9 @@ try {
       if (!fs.existsSync(arg)) throw new P.PharosError('NO_SOURCE', `${arg} does not exist`);
       out = P.merge(h(), P.open(flags.name || 'default', { dir: arg, writer: 'merge-source', frame: false, members: false }));
       break;
+    case 'allyo':
+      if (!arg || !flags.dir) throw new P.PharosError('USAGE', 'allyo needs --dir, the log, and a folder that is not there yet');
+      guardLegacy(arg); out = P.allyo(flags.dir, arg); break;
     case 'gate': { if (!flags.target) throw new P.PharosError('USAGE', 'gate needs --target DIR'); out = gate(flags.target); console.log(JSON.stringify(out, null, 2)); process.exit(out.ok ? 0 : 1); }
     case 'ack': if (!flags.target) throw new P.PharosError('USAGE', 'ack needs --target DIR'); out = ack(flags.target); break;
     case 'rules': out = gateRules(); break;
