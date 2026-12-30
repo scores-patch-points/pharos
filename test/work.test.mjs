@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
-import path from 'node:path';
+import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { work } from '../lib/gate.mjs';
 
-const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pharos-work-'));
 const chat = tmp(); process.env.PHAROS_CHATTER = chat;
 

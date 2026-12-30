@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { open, weave, weaveMany, putBlob, getBlob, fold, convertFile } from '../lib/pharos.mjs';
@@ -30,7 +31,7 @@ for (const format of ['phb', 'jsonl']) {
 }
 
 test('writers killed in the middle of writing, again and again: the next writer carries on and loses nothing of its own', async () => {
-  const h = fresh('phb'); const child = new URL('./fixtures/race-writer.mjs', import.meta.url).pathname;
+  const h = fresh('phb'); const child = fileURLToPath(new URL('./fixtures/race-writer.mjs', import.meta.url));
   fs.writeFileSync(path.join(h.dir, 'go'), '');
   const mine = [];
   for (let n = 0; n < 6; n++) {
@@ -90,7 +91,7 @@ test('re-entrant within a process; released when the work throws; convertFile ta
 });
 
 test('several writers arriving together at a dead lock: one at a time still', async () => {
-  const h = fresh('phb'); const child = new URL('./fixtures/race-writer.mjs', import.meta.url).pathname;
+  const h = fresh('phb'); const child = fileURLToPath(new URL('./fixtures/race-writer.mjs', import.meta.url));
   for (let n = 0; n < 4; n++) {
     assert.equal(holdAndDie(h.file).signal, 'SIGKILL');
     const dir = h.dir; fs.rmSync(path.join(dir, 'go'), { force: true });

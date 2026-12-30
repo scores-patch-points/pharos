@@ -1,5 +1,5 @@
 // pack.test.mjs: a packed log file is the plain one to whoever reads or writes it, and can be made plain without pharos.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { spawnSync } from 'node:child_process';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import crypto from 'node:crypto'; import { spawnSync } from 'node:child_process';
 import * as P from '../lib/pharos.mjs'; import disk from '../lib/disk.mjs'; import { pack, PLAIN } from '../lib/pack.mjs'; import * as S from '../lib/scoped.mjs';
 const C = 'INS·Figure', room = (t) => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
 
@@ -24,7 +24,7 @@ test('a log is written, slept, written to and read by every reader as if it were
 test('an instance put back to a pharos from before packing finds its logs plain', (t) => {
   const root = room(t), hub = path.join(root, 'run', 'hub', 'talk'), h = P.open('khora', { dir: hub, writer: 'a', members: false }); P.weave(h, { cell: 'DEF·Figure', kind: 'kind', addr: 'kind:made', body: { name: 'made', cell: C } }); for (let i = 0; i < 60; i++) P.weave(h, { cell: C, kind: 'made', addr: `x:${i}`, body: { i, text: 'the same words again '.repeat(20) } });
   assert.ok(P.night(hub).slept); const n = P.entries(h).length, first = () => fs.readFileSync(path.join(hub, 'a.phb')).toString('latin1', 0, 4); assert.equal(first(), 'PPK1');
-  const put = (dir, now) => { fs.mkdirSync(path.join(dir, 'parts/pharos/lib'), { recursive: true }); if (now) fs.writeFileSync(path.join(dir, 'parts/pharos/lib/pack.mjs'), ''); fs.writeFileSync(path.join(dir, 'lock.json'), '{}'); }; put(root, true); fs.writeFileSync(path.join(root, 'instance.config.json'), '{}'); const back = () => spawnSync(process.execPath, [new URL('../instance/update.mjs', import.meta.url).pathname, '--back'], { encoding: 'utf8', env: { ...process.env, INSTANCE_ROOT: root } });
+  const put = (dir, now) => { fs.mkdirSync(path.join(dir, 'parts/pharos/lib'), { recursive: true }); if (now) fs.writeFileSync(path.join(dir, 'parts/pharos/lib/pack.mjs'), ''); fs.writeFileSync(path.join(dir, 'lock.json'), '{}'); }; put(root, true); fs.writeFileSync(path.join(root, 'instance.config.json'), '{}'); const back = () => spawnSync(process.execPath, [fileURLToPath(new URL('../instance/update.mjs', import.meta.url)), '--back'], { encoding: 'utf8', env: { ...process.env, INSTANCE_ROOT: root } });
   put(path.join(root, 'was', '1'), true); let x = back(); assert.equal(x.status, 0, x.stderr); assert.equal(first(), 'PPK1', 'a version that knows the form leaves it');
   put(path.join(root, 'was', '2'), false); x = back(); assert.equal(x.status, 0, x.stderr); assert.match(x.stdout, /made plain/); assert.equal(first(), 'PHB1'); P.forget(h); assert.equal(P.entries(h).length, n);
 });
