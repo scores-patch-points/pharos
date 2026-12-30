@@ -49,11 +49,23 @@ if (voids.center) { const h = P.open("start", { dir: HUB, writer: "start" }); if
   for (const p of all) if (!down.has(p.name)) { P.weave(h, { cell: "REC·Ground", kind: "start.filled", addr: `filled:${voids[p.name]}`, body: { void: p.name, by: seen[p.name] }, of: [voids[p.name]] }); filled.push(p.name); } }
 console.log(`  void  center        ${voids.center ? `defined, ${filled.length} joined to it, nothing in it` : "never defined"}`);
 if (filled.length !== all.length && !failed.length) failed.push(...VOIDS.filter((v) => !filled.includes(v)));
+// WHICH EDITION THIS IS (owner, 2026-12-29). A repo's version is a plain number: how many commits it holds at the one in use. An edition is the instance's name and those numbers, in
+// the order a repo's config says (`edition`, a list of repos; any not listed follow by name): Elinor:37.108.120. A checkout with its history counts them itself; one without asks
+// its origin once and keeps the answer in its own git config. "?" is not known (no network yet); "+" is a repo changed since its commit
+const numberOf = (p) => { const try_ = (f) => { try { return f(); } catch { return ""; } }, sha = seen[p.name]; let n = try_(() => git(p.dir, "config", "--get", "elinor.version"));
+  if (n.split(" ")[1] === sha) n = n.split(" ")[0];
+  else if (try_(() => git(p.dir, "rev-parse", "--is-shallow-repository")) === "false") n = try_(() => git(p.dir, "rev-list", "--count", "HEAD"));
+  else { const at = /github\.com[/:]([^/]+\/[^/]+?)(\.git)?$/.exec(try_(() => git(p.dir, "remote", "get-url", "origin")))?.[1]; // regex-ok: a remote's own format
+    n = at ? try_(() => { const r = execFileSync("gh", ["api", "-i", `repos/${at}/commits?sha=${sha}&per_page=1`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 15000 }); return /[?&]page=(\d+)>; rel="last"/.exec(r)?.[1] ?? "1"; }) : ""; // regex-ok: the Link header's own format
+    if (n) try_(() => git(p.dir, "config", "elinor.version", `${n} ${sha}`)); }
+  return n ? Number(n) : null; };
+const order = [...new Set([...(cfg.edition ?? []), ...all.map((p) => p.name)])].filter((n) => all.some((p) => p.name === n)), versions = failed.length ? {} : Object.fromEntries(order.map((n) => [n, numberOf(all.find((p) => p.name === n))]));
+const edition = `${cfg.name ?? "instance"}:${order.map((n) => `${versions[n] ?? "?"}${seen[`${n}.changed`] === "no" ? "" : "+"}`).join(".")}`;
 const pass = path.join(RUN, "instance.json"); if (failed.length) { fs.rmSync(pass, { force: true }); console.log(`\nNOT STARTED: ${failed.join(", ")}. Nothing may be read.`); process.exit(1); }
 fs.writeFileSync(path.join(RUN, "env.json"), JSON.stringify(env, null, 1));
 // what a door beside the parts reads: the settings as merged, and each file a part offers, by role
 fs.writeFileSync(path.join(RUN, "config.json"), JSON.stringify(cfg, null, 1));
 fs.writeFileSync(path.join(RUN, "offers.json"), JSON.stringify(Object.fromEntries(all.flatMap((p) => Object.keys(p.offers ?? {}).map((role) => [role, offer(role)]))), null, 1));
 if (relock) fs.writeFileSync(LOCK, JSON.stringify(seen, null, 1));
-fs.writeFileSync(pass, JSON.stringify({ schema: "Instance@1", id: crypto.createHash("sha256").update(JSON.stringify([seen, record.words])).digest("hex").slice(0, 16), at: new Date().toISOString(), parts: seen, ...record, door: "log" }, null, 1)); console.log(`\nSTARTED, all parts together, in ${((Date.now() - T0) / 1000).toFixed(1)} s`);
+fs.writeFileSync(pass, JSON.stringify({ schema: "Instance@1", id: crypto.createHash("sha256").update(JSON.stringify([seen, record.words])).digest("hex").slice(0, 16), at: new Date().toISOString(), parts: seen, ...record, edition, versions, door: "log" }, null, 1)); console.log(`\nSTARTED, all parts together, in ${((Date.now() - T0) / 1000).toFixed(1)} s\n${edition} (${order.join(".")})`);
 process.exit(0);
