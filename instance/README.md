@@ -20,6 +20,7 @@ git clone https://github.com/<owner>/pharos && node pharos/instance/make.mjs <fo
 `instance.json`: `config` (defaults for instance.config.json), `env` (names every step is handed; `{here}`, `{root}`, `{config:key}`),
 `data` (release files), `install` and `start` (steps with `needs`/`after`/`makes`, `after` being waited for only where something makes it; each a process of its own), `saying` (the step that stays and takes a saying up off the log),
 `standing` (steps that answer what other parts ask on the instance's log between sayings, and learn: started when wanted, sent home when not; `standing.mjs`),
+`holds` (things that change by themselves, such as a dictionary: the small file in which the part writes which state each is in; every saying rests on the states that stood when it was said, kind `instance.held`),
 `offers` (files another door may be handed by path, by role), `tests` (folders). A step is run when what it needs has been made: no step names another part.
 
 An edition is named by the instance and a version number for each repo, its count of commits: `Elinor:37.108.120`, for the repos `edition` in a repo's config lists (those that make what is said), in that order. `start.mjs` prints it.

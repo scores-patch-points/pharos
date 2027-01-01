@@ -3,7 +3,7 @@
 // the language, the reader's rows and a part's gaps is declared by the part that writes it (its instance.json, `door`). One log for every talk: what one asker said is a
 // premise only for that asker.
 import fs from "node:fs"; import path from "node:path";
-import { RUN, config, parts } from "./place.mjs"; import { envFor, noted, tendersFor } from "./tenders.mjs"; import { openStanding, standingSteps } from "./standing.mjs";
+import { RUN, config, holdings, parts } from "./place.mjs"; import { envFor, noted, tendersFor } from "./tenders.mjs"; import { openStanding, standingSteps } from "./standing.mjs";
 
 // A SAYING BY THE LOG ALONE, WITH NO DIRECTOR (owner, 2026-12-25). This door writes what was said as an entry of the instance's own (`instance.saying`, `by_log: true`,
 // resting on `instance.record`: what this instance is, which a part reads when she is asked about herself), waits until every stage the parts themselves declared is
@@ -15,7 +15,15 @@ import { RUN, config, parts } from "./place.mjs"; import { envFor, noted, tender
 // WHAT A DOING USUALLY HAS, AND WHERE A SAYING ASKS: written by the reader's and janus's own optional stages; NOTHING IN A REPLY READS THEM YET.
 // AN OPTIONAL STAGE REFUSED ONCE is named as a gap, once, and not asked for again while this door is open: the saying says so (`not`).
 // WHOEVER ASKED IS GONE: the saying names this process (`asker`); if it ends before the saying does, nobody finishes it later.
-const KINDS = { "instance.record": "INS·Figure", "instance.saying": "INS·Figure" };
+// WHAT WAS HELD WHEN IT WAS SAID (owner, 2026-12-31): each thing a part says it holds (place.mjs `holdings`) has an entry of its own, `instance.held`, written again only when its state has changed and resting on the one before.
+// The saying rests on those that stood as it arrived and names them (`held`), so that what was inferred from it can be looked at again once one of them has moved on.
+const KINDS = { "instance.record": "INS·Figure", "instance.saying": "INS·Figure", "instance.held": "INS·Figure" };
+/** heldBy(P, h, all, now) → { name: entry id }: what is held as it stands on the log, each state written down once */
+export function heldBy(P, h, all, now) {
+  const out = {};
+  for (const { name, state } of now) { const addr = `held:${name}`, last = all.findLast((e) => e.kind === "instance.held" && e.addr === addr), body = { name, state }; out[name] = (last && P.canonical(last.body) === P.canonical(body) ? last : P.weave(h, { cell: KINDS["instance.held"], kind: "instance.held", addr, body, ...(last ? { of: [last.id] } : {}) })).id; }
+  return out;
+}
 // WHEN A SAYING IS HEARD IS AN OBSERVATION, written on its entry as it arrives, with the machine's offset from UTC (minutes east) and zone: an answer about the time is worked
 // from this record and never from the clock at answer time, so the same log gives the same answer.
 const observed = (at) => ({ at: at.toISOString(), offset: -at.getTimezoneOffset(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? null });
@@ -38,6 +46,7 @@ export async function openDoor({ language = null, can = null, hub = path.join(RU
   const open = () => { const h = P.open("khora", { dir, writer: "elinor", members: false }); for (const [name, cell] of Object.entries(KINDS)) if (!P.hasKind(h, name)) P.weave(h, { cell: "DEF·Figure", kind: "kind", addr: `kind:${name}`, body: { name, cell } }); return h; };
   const record = (h, all) => { const last = all.findLast((e) => e.kind === "instance.record"); return last && P.canonical(last.body) === P.canonical(own) ? last : P.weave(h, { cell: KINDS["instance.record"], kind: "instance.record", addr: `record:${own.id}`, body: own, ...(last ? { of: [last.id] } : {}) }); };
   { const h = open(); record(h, P.entries(h)); }
+  const standsAt = holdings();
   const gaps = [], off = new Set(); let line = Promise.resolve(), read = false;
   /** hear(text, who, whose, locale) → { said: [ { text, act, ... } ], read, gaps, recall? } — one at a time: the log is one. `whose`: the person this talk belongs to, if the door knows; used only where `earlierTalk` is on */
   // A TALK BETWEEN OTHERS (owner, 2026-12-31): `between` { talk, to: [who] } says that this was said to somebody else, in which talk, and to whom. It is what the one who hands it over knows (a direct message names both), never
@@ -47,8 +56,8 @@ export async function openDoor({ language = null, can = null, hub = path.join(RU
   async function taken(text, who, whose, sent, between) {
     if (between && !(typeof between.talk === "string" && between.talk && Array.isArray(between.to ?? []))) throw new Error("refused: a saying between others names its talk, and whom it was said to as a list");
     await steps.ready();
-    const clock = observed(now()), h = open(), all = P.entries(h), source = `asker:${who}`;
-    const s = P.weave(h, { cell: KINDS["instance.saying"], kind: "instance.saying", addr: `saying:${source}:${all.filter((e) => !e.kind.startsWith("step.")).length}`, of: [record(h, all).id],
+    const clock = observed(now()), h = open(), all = P.entries(h), source = `asker:${who}`, held = heldBy(P, h, all, standsAt());
+    const s = P.weave(h, { cell: KINDS["instance.saying"], kind: "instance.saying", addr: `saying:${source}:${all.filter((e) => !e.kind.startsWith("step.")).length}`, of: [record(h, all).id, ...Object.values(held)],
       body: { source, who, text, language, clock, locale: localeOf(sent), by_log: true, asker: process.pid, ...(between ? { talk: between.talk, to: between.to ?? [] } : {}), ...(off.size ? { not: [...off].sort() } : {}), ...(earlierTalk ? { earlier: true } : {}), ...(earlierTalk && whose !== null ? { whose } : {}) } });
     const { stages, refused } = await steps.settle(h, s);
     // what a part's instruments could not do, as it wrote it

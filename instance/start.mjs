@@ -7,7 +7,7 @@
 // A step is handed the instance's settings in its environment, INSTANCE_ROOT, and STARTED_LOCK (what is held to), and prints one JSON line last:
 //   { "said": "…", "lock": { … held to from one start to the next }, "env": { … handed to every later step }, "record": { … written on run/instance.json } }
 import fs from "node:fs"; import path from "node:path"; import crypto from "node:crypto"; import { execFileSync, spawn } from "node:child_process"; import { pathToFileURL, fileURLToPath } from "node:url";
-import { ROOT, RUN, config, offer, parts, envOf, byNeed, readJson } from "./place.mjs"; import { lacking, tendersFor } from "./tenders.mjs";
+import { ROOT, RUN, config, offer, parts, envOf, byNeed, holdings, readJson } from "./place.mjs"; import { lacking, tendersFor } from "./tenders.mjs";
 const LOCK = path.join(ROOT, "lock.json"), HUB = path.join(RUN, "hub"), relock = process.argv.includes("--lock"), T0 = Date.now(); fs.mkdirSync(RUN, { recursive: true });
 const all = parts(), cfg = config(), lib = fileURLToPath(new URL("../lib/pharos.mjs", import.meta.url));
 const env = { ...envOf(ROOT, cfg), PHAROS_LIB: pathToFileURL(lib).href, PHAROS: HUB, PHAROS_CHATTER: path.join(HUB, "chatter") }; fs.mkdirSync(env.PHAROS_CHATTER, { recursive: true }); delete process.env.PHAROS_MEMBERS;
@@ -67,5 +67,5 @@ fs.writeFileSync(path.join(RUN, "env.json"), JSON.stringify(env, null, 1));
 fs.writeFileSync(path.join(RUN, "config.json"), JSON.stringify(cfg, null, 1));
 fs.writeFileSync(path.join(RUN, "offers.json"), JSON.stringify(Object.fromEntries(all.flatMap((p) => Object.keys(p.offers ?? {}).map((role) => [role, offer(role)]))), null, 1));
 if (relock) fs.writeFileSync(LOCK, JSON.stringify(seen, null, 1));
-fs.writeFileSync(pass, JSON.stringify({ schema: "Instance@1", id: crypto.createHash("sha256").update(JSON.stringify([seen, record.words])).digest("hex").slice(0, 16), at: new Date().toISOString(), parts: seen, ...record, edition, versions, door: "log" }, null, 1)); console.log(`\nSTARTED, all parts together, in ${((Date.now() - T0) / 1000).toFixed(1)} s\n${edition} (${order.join(".")})`);
+fs.writeFileSync(pass, JSON.stringify({ schema: "Instance@1", id: crypto.createHash("sha256").update(JSON.stringify([seen, record.words])).digest("hex").slice(0, 16), at: new Date().toISOString(), parts: seen, ...record, edition, versions, held: Object.fromEntries(holdings(ROOT, cfg)().map((x) => [x.name, x.state])), door: "log" }, null, 1)); console.log(`\nSTARTED, all parts together, in ${((Date.now() - T0) / 1000).toFixed(1)} s\n${edition} (${order.join(".")})`);
 process.exit(0);

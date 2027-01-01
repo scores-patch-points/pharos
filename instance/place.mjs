@@ -16,15 +16,26 @@ export function config(root = ROOT) {
   if (process.env.ELINOR_DOOR) c.door = process.env.ELINOR_DOOR; // a trial, or a second instance on one machine, answers on its own port
   return c;
 }
-/** what every step is handed: each part's `env`, with {here} its own folder, {root} the instance, {config:key} a setting (a.b reaches in). A name whose setting or file is not there is left out */
+/** a part's own text with {here} its folder, {root} the instance, {config:key} a setting (a.b reaches in); null where such a setting is not there */
+function filled(v, p, root, cfg) {
+  let gone = false;
+  const s = String(v).replace(/\{(here|root|config:([\w.]+))\}/g, (_, what, key) => { if (what === "here") return p.dir; if (what === "root") return root; const x = key.split(".").reduce((o, k2) => o?.[k2], cfg); if (x === undefined) gone = true; return x; }); // regex-ok: a placeholder of this file's own format
+  return gone ? null : s;
+}
+/** what every step is handed: each part's `env`, filled in. A name whose setting or file is not there is left out */
 export function envOf(root = ROOT, cfg = config(root)) {
   const out = {};
-  for (const p of parts(root)) for (const [k, v] of Object.entries(p.env ?? {})) {
-    let gone = false;
-    const s = String(v).replace(/\{(here|root|config:([\w.]+))\}/g, (_, what, key) => { if (what === "here") return p.dir; if (what === "root") return root; const x = key.split(".").reduce((o, k2) => o?.[k2], cfg); if (x === undefined) gone = true; return x; }); // regex-ok: a placeholder of this file's own format
-    if (!gone) out[k] = s.startsWith("file://") ? pathToFileURL(s.slice(7)).href : s; // regex-ok: an address's own scheme
-  }
+  for (const p of parts(root)) for (const [k, v] of Object.entries(p.env ?? {})) { const s = filled(v, p, root, cfg); if (s !== null) out[k] = s.startsWith("file://") ? pathToFileURL(s.slice(7)).href : s; } // regex-ok: an address's own scheme
   return out;
+}
+/** WHAT IS HELD HERE, AND AS OF WHEN (owner, 2026-12-31: what is inferred must know which version it had). A part that keeps something which changes by itself (a dictionary, an encyclopedia) names, in its instance.json `holds`, the small
+ *  file where it writes which state that is in: { "dictionary": "{root}/…/base.json" }. What stands in the file is the part's own affair; it is put down as it is. → () => [{ name, state }], `state` null where there is no such file
+ *  (nothing is held), and { unread } where it cannot be read. A file is read again only when it has changed */
+export function holdings(root = ROOT, cfg = config(root)) {
+  const all = parts(root).flatMap((p) => Object.entries(p.holds ?? {}).map(([name, v]) => ({ name, part: p.name, file: filled(v, p, root, cfg) }))), kept = new Map();
+  for (const x of all) { const o = all.find((y) => y !== x && y.name === x.name); if (o) throw new Error(`refused: ${x.part} and ${o.part} both hold "${x.name}"`); }
+  const state = ({ name, file }) => { if (!file) return null; let s; try { s = fs.statSync(file); } catch { return null; } const is = `${s.ino} ${s.size} ${s.mtimeMs}`; if (kept.get(name)?.is !== is) { let v; try { v = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { return { unread: String(e.message).slice(0, 200) }; } kept.set(name, { is, v }); } return kept.get(name).v; };
+  return () => all.map((x) => ({ name: x.name, state: state(x) }));
 }
 /** the file a part offers for a role, or null. Two parts offering one role is a fault and says so */
 export function offer(role, root = ROOT) {
