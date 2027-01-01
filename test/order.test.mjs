@@ -13,7 +13,7 @@ test('bulk and tied entries come out in the order the rule gives', () => room((h
   while (left.size) { const e = [...left.values()].filter((x) => causes(x).every((id) => out.has(id))).sort(less)[0]; want.push(e.id); out.add(e.id); left.delete(e.id); }
   assert.deepEqual(fresh(dir).ids, want);
 }));
-// The parts are started with --optimize-for-size (instance/tenders.mjs), under which a sorted list that is taken from at the front costs the square: a log of 147,000 entries did not open in 100 s.
+// The parts were started with --optimize-for-size until 2027-01-01 (instance/tenders.mjs), and here still are, for under it a sorted list that is taken from at the front costs the square: a log of 147,000 entries did not open in 100 s.
 test('forty thousand entries without a cause open in time that grows with their number, not with its square', () => room((h, dir) => {
   const best = () => Math.min(fresh(dir).ms, fresh(dir).ms); many(h, 'a', 'SYN·Pattern', 10000); const ten = best(); many(h, 'a', 'SYN·Pattern', 30000, (i) => ({ addr: `more:${i}` })); const forty = best(); assert.ok(forty < ten * 4 + 300, `10,000 in ${ten} ms, 40,000 in ${forty} ms`);
 }));

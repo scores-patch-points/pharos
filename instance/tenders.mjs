@@ -21,8 +21,9 @@ export function envFor(s, hub) {
 }
 export const noted = (name, env) => { const f = path.join(RUN, "parts-env.json"); let all = {}; try { all = JSON.parse(fs.readFileSync(f, "utf8")); } catch { /* first */ } all[name] = Object.keys(env).sort(); fs.writeFileSync(f, JSON.stringify(all, null, 1)); };
 const quiet = (text) => text.split("\n").filter((l) => l && !l.startsWith("pharos: members_not_given")).join("\n"); // no roster is named on purpose: the instance starts every step itself
-// each part is run lean (2026-12-27): V8 keeps its heap small. Measured on eight everyday sayings: all of her 2.2 GB to 1.6 GB, the same replies
-const LEAN = ["--optimize-for-size"];
+// each part is run lean: what is new is kept in little room (4 MB a half). Until 2027-01-01 this was --optimize-for-size, which took twice the processor's time for the same work. Means of three, in turn: a talk's log of 20,054
+// entries opened at 2.7 s of it and 259 MB, now 1.2 s and 283 MB, with no flag 1.2 s and 392 MB; the English reader at 4.2 s and 547 MB, now 2.0 s and 669 MB, with no flag 1.9 s and 808 MB
+const LEAN = ["--max-semi-space-size=4"];
 
 // node's own flags go on to a part; a script handed on the command line (-e, -p, --input-type) never does, or every part would run it again instead of its own file
 const passedOn = (argv) => argv.filter((a, i) => !["-e", "--eval", "-p", "--print", "-pe"].includes(a) && !["-e", "--eval", "-p", "--print", "-pe"].includes(argv[i - 1]) && !a.startsWith("--eval=") && !a.startsWith("--print=") && !a.startsWith("--input-type"));
