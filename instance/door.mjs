@@ -58,7 +58,7 @@ export async function openDoor({ language = null, can = null, hub = path.join(RU
     await steps.ready();
     const clock = observed(now()), h = open(), all = P.entries(h), source = `asker:${who}`, held = heldBy(P, h, all, standsAt());
     const s = P.weave(h, { cell: KINDS["instance.saying"], kind: "instance.saying", addr: `saying:${source}:${all.filter((e) => !e.kind.startsWith("step.")).length}`, of: [record(h, all).id, ...Object.values(held)],
-      body: { source, who, text, language, clock, locale: localeOf(sent), by_log: true, asker: process.pid, ...(between ? { talk: between.talk, to: between.to ?? [] } : {}), ...(off.size ? { not: [...off].sort() } : {}), ...(earlierTalk ? { earlier: true } : {}), ...(earlierTalk && whose !== null ? { whose } : {}) } });
+      body: { source, who, text, language, clock, locale: localeOf(sent), by_log: true, asker: process.pid, ...(Object.keys(held).length ? { held } : {}), ...(between ? { talk: between.talk, to: between.to ?? [] } : {}), ...(off.size ? { not: [...off].sort() } : {}), ...(earlierTalk ? { earlier: true } : {}), ...(earlierTalk && whose !== null ? { whose } : {}) } });
     const { stages, refused } = await steps.settle(h, s);
     // what a part's instruments could not do, as it wrote it
     if (!read) { read = true; gaps.push(...(last("gaps", null)?.body.gaps ?? [])); }
