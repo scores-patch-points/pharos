@@ -40,13 +40,16 @@ export async function openDoor({ language = null, can = null, hub = path.join(RU
   { const h = open(); record(h, P.entries(h)); }
   const gaps = [], off = new Set(); let line = Promise.resolve(), read = false;
   /** hear(text, who, whose, locale) → { said: [ { text, act, ... } ], read, gaps, recall? } — one at a time: the log is one. `whose`: the person this talk belongs to, if the door knows; used only where `earlierTalk` is on */
-  const hear = (text, who = "someone", whose = null, locale = null) => (line = line.then(() => turn(text, who, whose, locale), () => turn(text, who, whose, locale)));
+  // A TALK BETWEEN OTHERS (owner, 2026-12-31): `between` { talk, to: [who] } says that this was said to somebody else, in which talk, and to whom. It is what the one who hands it over knows (a direct message names both), never
+  // read out of the words. It stands on the saying as `talk` and `to`; the parts listen and nobody replies: `said` is then empty.
+  const hear = (text, who = "someone", whose = null, locale = null, between = null) => (line = line.then(() => turn(text, who, whose, locale, between), () => turn(text, who, whose, locale, between)));
   async function turn(...a) { const over = P.speaking?.(hub); try { return await taken(...a); } finally { over?.(); } } // what is learnt between sayings gives way to this
-  async function taken(text, who, whose, sent) {
+  async function taken(text, who, whose, sent, between) {
+    if (between && !(typeof between.talk === "string" && between.talk && Array.isArray(between.to ?? []))) throw new Error("refused: a saying between others names its talk, and whom it was said to as a list");
     await steps.ready();
     const clock = observed(now()), h = open(), all = P.entries(h), source = `asker:${who}`;
     const s = P.weave(h, { cell: KINDS["instance.saying"], kind: "instance.saying", addr: `saying:${source}:${all.filter((e) => !e.kind.startsWith("step.")).length}`, of: [record(h, all).id],
-      body: { source, who, text, language, clock, locale: localeOf(sent), by_log: true, asker: process.pid, ...(off.size ? { not: [...off].sort() } : {}), ...(earlierTalk ? { earlier: true } : {}), ...(earlierTalk && whose !== null ? { whose } : {}) } });
+      body: { source, who, text, language, clock, locale: localeOf(sent), by_log: true, asker: process.pid, ...(between ? { talk: between.talk, to: between.to ?? [] } : {}), ...(off.size ? { not: [...off].sort() } : {}), ...(earlierTalk ? { earlier: true } : {}), ...(earlierTalk && whose !== null ? { whose } : {}) } });
     const { stages, refused } = await steps.settle(h, s);
     // what a part's instruments could not do, as it wrote it
     if (!read) { read = true; gaps.push(...(last("gaps", null)?.body.gaps ?? [])); }
