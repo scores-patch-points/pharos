@@ -39,8 +39,16 @@ test('what was asked and not answered when an instance ended is taken up by the 
 });
 
 test('where memory is short nothing is learnt ahead, what somebody waits for is done all the same, and when there is room again it goes on', async () => {
-  const T = setUp(); let free = 0.1; const a = T.open({ free: () => free }); try {
+  const T = setUp(); let free = 1e9; const a = T.open({ free: () => free }); try {
     T.ask({ later: true }); await rest(400); assert.equal(T.all('toy.here').length, 0, 'not started, though the log was opened and something was asked'); assert.equal(T.said.filter((t) => t.includes('memory to spare')).length, 1, 'and that is said, once'); assert.ok(a.quiet(), 'a door need not wait for it');
     T.ask(); assert.ok(await until(() => T.all('toy.done').length >= 1), 'somebody waits for this one'); assert.ok(await until(() => !Object.keys(a.running()).length), 'then it goes');
-    const had = T.all('toy.here').length; T.ask({ later: true }); await rest(300); assert.equal(T.all('toy.here').length, had, 'still short'); free = 0.9; assert.ok(await until(() => T.all('toy.done').length === 3), 'room again: what was left is done');
+    const had = T.all('toy.here').length; T.ask({ later: true }); await rest(300); assert.equal(T.all('toy.here').length, had, 'still short'); free = 8e9; assert.ok(await until(() => T.all('toy.done').length === 3), 'room again: what was left is done');
   } finally { a.close(); fs.rmSync(T.dir, { recursive: true, force: true }); } });
+
+test('a step a door keeps itself on the log is not run twice; one that leaves what is for later is run for that only; when the door\'s is gone, this one takes over', async () => {
+  const T = setUp(), { spawn } = await import('node:child_process'), other = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1e3)']), mark = path.join(T.log, `.served-${other.pid}`), step = path.join(T.dir, 'part', 'step.mjs'); let free = 8e9;
+  fs.writeFileSync(mark, JSON.stringify({ step, leaves: false })); const a = T.open({ free: () => free }); try {
+    T.ask(); T.ask({ later: true }); await rest(400); assert.equal(T.all('toy.here').length, 0, 'the door does both');
+    free = 1e9; fs.writeFileSync(mark, JSON.stringify({ step, leaves: true })); await rest(300); assert.equal(T.all('toy.here').length, 0, 'the door does the one, and there is no room for the other');
+    other.kill('SIGKILL'); assert.ok(await until(() => T.all('toy.done').length === 2), 'nobody else is there now'); assert.ok(!fs.existsSync(mark), 'and the mark is cleared');
+  } finally { other.kill('SIGKILL'); a.close(); fs.rmSync(T.dir, { recursive: true, force: true }); } });
