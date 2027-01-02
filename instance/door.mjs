@@ -71,7 +71,7 @@ export async function openDoor({ language = null, can = null, hub = path.join(RU
     // what she said is the entry as it stands; which language it was in rides beside it, for the frame (words), and is on the log already
     // the rows of what was said, from the one reader, by the log: the door asks what a saying is without a reader of its own. A reader that gives none leaves the door to read for itself
     const e = last("rows", s.id), rows = e ? JSON.parse(P.getBlob(h, e.body.rows).toString("utf8")) : null;
-    const heard = Object.defineProperty({ said: said.body.said, read: said.body.read, gaps: said.body.gaps, ...(said.body.recall ? { recall: said.body.recall } : {}), ...(within ? { inside: within } : {}) }, "language", { value: tongue }); if (rows) Object.defineProperty(heard, "rows", { value: rows }); /* beside what was heard, not part of it */ return heard;
+    const heard = Object.defineProperty({ said: said.body.said, read: said.body.read, gaps: said.body.gaps, ...(said.body.recall ? { recall: said.body.recall } : {}), ...(within ? { inside: within } : {}) }, "language", { value: tongue }); if (rows) Object.defineProperty(heard, "rows", { value: rows }); if (rows && typeof e.body.typed === "string") Object.defineProperty(heard, "meant", { value: e.body.text }); /* the rows are of these words, which the saying was taken for; what was typed stays on the log */ /* beside what was heard, not part of it */ return heard;
   }
   return { hear, gaps, dir, parts: steps.pids, /* the steps between sayings: which run now, and whether they have anything left to do (within ms) */ standing: () => stand?.running() ?? {}, settled: (ms = 0) => stand?.wait(ms) ?? Promise.resolve(true), close: () => { stand?.close(); steps.close(); } };
 }
