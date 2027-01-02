@@ -25,8 +25,10 @@ const quiet = (text) => text.split("\n").filter((l) => l && !l.startsWith("pharo
 // entries opened at 2.7 s of it and 259 MB, now 1.2 s and 283 MB, with no flag 1.2 s and 392 MB; the English reader at 4.2 s and 547 MB, now 2.0 s and 669 MB, with no flag 1.9 s and 808 MB
 const LEAN = ["--max-semi-space-size=4"];
 
-// node's own flags go on to a part; a script handed on the command line (-e, -p, --input-type) never does, or every part would run it again instead of its own file
-const passedOn = (argv) => argv.filter((a, i) => !["-e", "--eval", "-p", "--print", "-pe"].includes(a) && !["-e", "--eval", "-p", "--print", "-pe"].includes(argv[i - 1]) && !a.startsWith("--eval=") && !a.startsWith("--print=") && !a.startsWith("--input-type"));
+// how a part keeps its room is LEAN's to say: a door started with a setting of its own for that handed it to every part, where it undid this one (the live door, 2027-01-01)
+const ROOM = /^--(no-)?(optimize|max|min|initial|semi)[-_](for[-_]size|(semi[-_]space|old[-_]space|heap)[-_].*)|^--(no-)?(lite|memory[-_]saver)[-_]mode/; // regex-ok: the names of node's own flags
+// node's other flags go on to a part; a script handed on the command line (-e, -p, --input-type) never does, or every part would run it again instead of its own file
+export const passedOn = (argv) => argv.filter((a, i) => !ROOM.test(a) && !["-e", "--eval", "-p", "--print", "-pe"].includes(a) && !["-e", "--eval", "-p", "--print", "-pe"].includes(argv[i - 1]) && !a.startsWith("--eval=") && !a.startsWith("--print=") && !a.startsWith("--input-type"));
 const LIMIT = +(process.env.ELINOR_STAGE_LIMIT_MS ?? 120000), rest = (ms) => new Promise((yes) => setTimeout(yes, ms));
 const SETS = new Map(); // one set of part processes for each log folder this process talks on; every door opened on that folder shares it
 const kill = (procs) => { for (const p of procs.values()) try { p.child.stdin.end(); p.child.kill("SIGKILL"); } catch { /* gone */ } procs.clear(); };
